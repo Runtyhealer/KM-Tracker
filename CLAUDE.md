@@ -66,15 +66,15 @@ Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day bu
 | `calcStats()` | Computes all derived stats (elapsed days, private km, budget, etc.) |
 | `render()` | Calls all render* functions |
 | `updateOdometer()` / `renderOdoLast()` | Top odometer card: save km-stand + today's reading / "laatst bijgewerkt" |
-| `renderStats()` | Hero (red/green) + stat cards + progress bar |
-| `renderTable()` | Trip list |
+| `renderStats()` | Hero (red/green, plus "als je vandaag afrekent" penalty pill when over) + stat cards + progress bar (budget marker, overshoot in red) |
+| `renderTable()` | Trip list grouped per month (month row with total), hover trash button per trip |
 | `renderMonthly()` | Bar + line chart (SVG, no chart library) |
 | `renderForecast()` | Lease-end forecast cards |
 | `renderInsights()` | Insights list |
 | `handleFile(file)` | Entry point for CSV/XLSX/XLS import |
 | `parseCsv(text)` | Parses CSV, calls `importRows()` |
 | `parseExcel(buf)` | Parses XLSX via SheetJS, calls `importRows()` |
-| `importRows(rows, hdr)` | Filters by lease period, saves trips (does **not** deduplicate: re-importing doubles trips) |
+| `importRows(rows, hdr)` | Filters by lease period, skips duplicates (date + km, counted per key: re-importing the same export adds nothing, two identical trips in one file are both kept), saves trips |
 | `parseDate(raw)` | Normalises ISO / DD-MM-YYYY / Excel serial → YYYY-MM-DD |
 | `exportCsv()` | Downloads trips as CSV |
 | `exportJson()` / `handleJsonFile(f)` | Full JSON backup / restore; export also records `lastBackup` |
@@ -96,7 +96,7 @@ Two locales: `nl` (default) and `en`. Strings live in `TRANSLATIONS`. `T('key')`
 
 ### Charts (no external library)
 
-SVG drawn in JS (`renderBarChart`, `renderLineChart`) with a fixed viewBox.
+SVG drawn in JS (`renderBarChart`, `renderLineChart`) with a fixed viewBox. Y-axes start at 0 with `niceStep()` ticks; legends are HTML (`#barLegend`, `#lineLegend`). Number helpers: `nfmt(n, dec)` (locale decimals), `signed(n)` (real minus sign). Desktop only: the user never uses the app on mobile.
 
 ### Collapsible sections
 

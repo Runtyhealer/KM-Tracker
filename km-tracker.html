@@ -277,6 +277,8 @@
   .hero-number  { font-size: 64px; font-weight: 900; line-height: 1; letter-spacing: -3px; text-shadow: 0 2px 12px rgba(0,0,0,.3); }
   .hero-number .unit { font-size: 24px; font-weight: 600; letter-spacing: 0; margin-left: 4px; opacity: .7; }
   .hero-desc    { font-size: 15px; font-weight: 600; margin-top: 8px; opacity: .85; }
+  .hero-extra   { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 99px; background: rgba(0,0,0,.22); }
+  .hero-extra[hidden] { display: none; }
   .hero-icon    { width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,.12); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .hero-icon svg { width: 44px; height: 44px; }
 
@@ -318,8 +320,12 @@
   /* ── Progress ── */
   .progress-card { background: var(--bg-card); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 18px 22px; margin-bottom: 0; }
   .progress-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--text-dim); margin-bottom: 8px; }
-  .progress-track { height: 8px; background: rgba(255,255,255,.06); border-radius: 99px; overflow: hidden; }
-  .progress-bar   { height: 100%; border-radius: 99px; transition: width .5s cubic-bezier(.4,0,.2,1); background: var(--green); }
+  .progress-track { position: relative; height: 8px; background: rgba(255,255,255,.06); border-radius: 99px; }
+  .progress-over  { position: absolute; top: 0; height: 100%; background: var(--red); border-radius: 0 99px 99px 0; transition: width .5s cubic-bezier(.4,0,.2,1); }
+  .progress-mark  { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--text-bright); border-radius: 1px; opacity: .8; }
+  .progress-mark span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+  .progress-card.has-mark { padding-bottom: 30px; }
+  .progress-bar   { position: absolute; left: 0; top: 0; height: 100%; border-radius: 99px; transition: width .5s cubic-bezier(.4,0,.2,1); background: var(--green); }
   .progress-bar.warning { background: var(--amber); }
   .progress-bar.danger  { background: var(--red); }
 
@@ -332,6 +338,9 @@
   .form-row   { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
   .form-group { display: flex; flex-direction: column; gap: 5px; }
   .odo-card { margin-bottom: 18px; }
+  .odo-card input[type=number] { -moz-appearance: textfield; font-variant-numeric: tabular-nums; }
+  .odo-card input[type=number]::-webkit-inner-spin-button,
+  .odo-card input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .odo-card .odo-input input { font-size: 20px; font-weight: 700; width: 180px; }
   .odo-card #btnUpdateOdo { height: 44px; padding: 0 22px; font-size: 14px; }
   .odo-last { font-size: 12px; color: var(--text-dim); align-self: flex-end; line-height: 44px; }
@@ -381,8 +390,16 @@
   thead th { text-align: left; padding: 12px 16px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.02); }
   tbody tr { border-bottom: 1px solid rgba(255,255,255,.04); transition: background .1s; }
   tbody tr:hover { background: rgba(255,255,255,.03); }
-  tbody td { padding: 11px 16px; font-size: 13px; color: var(--text-dim); }
+  tbody td { padding: 7px 16px; font-size: 13px; color: var(--text-dim); }
   tbody td.km { font-weight: 700; color: var(--text-bright); font-variant-numeric: tabular-nums; }
+  tbody tr.month-row { background: rgba(255,255,255,.035); border-bottom: 1px solid rgba(255,255,255,.07); }
+  tbody tr.month-row:hover { background: rgba(255,255,255,.035); }
+  tbody tr.month-row td { padding-top: 9px; padding-bottom: 9px; font-size: 12px; font-weight: 700; color: var(--text); text-transform: capitalize; }
+  tbody tr.month-row td.km { color: var(--text-dim); font-weight: 600; text-transform: none; }
+  .btn-trip-del { background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 7px; color: var(--text-dim); cursor: pointer; opacity: 0; transition: opacity .12s, color .12s, border-color .12s; line-height: 0; }
+  .btn-trip-del svg { width: 15px; height: 15px; }
+  tbody tr:hover .btn-trip-del, .btn-trip-del:focus-visible { opacity: 1; }
+  .btn-trip-del:hover, .btn-trip-del:focus-visible { color: var(--red); border-color: rgba(239,68,68,.4); }
   .empty-row { text-align: center; padding: 40px; color: rgba(255,255,255,.2); font-size: 13px; }
 
   /* ── Toast ── */
@@ -483,6 +500,12 @@
   .time-btn:hover { background: rgba(255,255,255,.1); color: var(--text); }
   .time-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .chart-wrap { position: relative; width: 100%; overflow: hidden; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 0 7.6%; font-size: 12px; color: var(--text-dim); }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+  .chart-legend i.dot  { border-radius: 50%; }
+  .chart-legend i.line { width: 16px; height: 0; border-top: 2px solid; border-radius: 0; }
+  .chart-legend i.dash { width: 16px; height: 0; border-top: 2px dashed; border-radius: 0; }
   .chart-svg { width: 100%; display: block; overflow: visible; }
   .chart-divider { height: 1px; background: rgba(255,255,255,.06); margin: 22px 0; }
   text.chart-lbl { font-size: 11px; font-weight: 600; fill: rgba(255,255,255,.38); font-family: 'Inter', sans-serif; }
@@ -791,6 +814,7 @@
         <div class="hero-eyebrow" id="heroEyebrow">Privé km t.o.v. budget t/m vandaag</div>
         <div class="hero-number" id="heroValue">—<span class="unit">km</span></div>
         <div class="hero-desc" id="heroDesc">Vul km-stand en leasedatum in om te beginnen</div>
+        <div class="hero-extra" id="heroExtra" hidden></div>
       </div>
       <div class="hero-icon" id="heroIcon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -857,6 +881,8 @@
       </div>
       <div class="progress-track">
         <div class="progress-bar" id="progressFill" style="width:0%"></div>
+        <div class="progress-over" id="progressOver" style="width:0"></div>
+        <div class="progress-mark" id="progressMark" hidden><span id="progressMarkLbl"></span></div>
       </div>
     </div>
   </div>
@@ -877,13 +903,15 @@
         </div>
       </div>
       <div class="chart-wrap">
-        <svg id="barChart" class="chart-svg" viewBox="0 0 820 210" preserveAspectRatio="xMidYMid meet"></svg>
+        <svg id="barChart" class="chart-svg" viewBox="0 0 820 200" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
+      <div class="chart-legend" id="barLegend"></div>
       <div class="chart-divider"></div>
       <div class="chart-title-label" id="lblLineChart" style="margin-bottom:12px">Cumulatief privé km vs budget</div>
       <div class="chart-wrap">
         <svg id="lineChart" class="chart-svg" viewBox="0 0 820 180" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
+      <div class="chart-legend" id="lineLegend"></div>
     </div>
   </div>
 
@@ -938,13 +966,14 @@
     <span id="lblTrips">Rittenlijst</span>
     <span id="tripCount" style="font-weight:500; color:rgba(255,255,255,.2); cursor:default" onclick="event.stopPropagation()"></span>
     <div style="margin-left:auto; display:flex; gap:8px; flex-shrink:0" onclick="event.stopPropagation()">
-      <button class="btn btn-danger-outline btn-sm" onclick="deleteAllTrips()" id="btnDeleteAll">Verwijder alles</button>
       <button class="btn btn-ghost btn-sm" onclick="exportCsv()">&#8659; CSV</button>
       <button class="btn btn-ghost btn-sm" onclick="exportJson()" id="btnExportJson">&#8659; JSON</button>
       <label class="btn btn-ghost btn-sm" style="cursor:pointer" id="btnImportJsonLabel">
         <span id="btnImportJsonText">&#8657; JSON</span>
         <input type="file" id="jsonFileInput" accept=".json" style="display:none" onchange="handleJsonFile(this.files[0])">
       </label>
+      <span style="width:1px;background:rgba(255,255,255,.1);margin:2px 2px"></span>
+      <button class="btn btn-danger-outline btn-sm" onclick="deleteAllTrips()" id="btnDeleteAll">Verwijder alles</button>
     </div>
     <svg class="chevron" style="margin-left:8px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
   </div>
@@ -1024,7 +1053,7 @@
 
 <script>
 /* ─── Storage ─── */
-const APP_VERSION   = '2.1';
+const APP_VERSION   = '2.2';
 const STORAGE_KEY   = 'km_tracker_v2';
 const DAILY_PRIVATE = 41;
 
@@ -1088,6 +1117,12 @@ const TRANSLATIONS = {
     heroIdle:    'Vul km-stand en leasedatum in om te beginnen',
     heroUnder:   (n) => `ONDER budget — nog ${n} km ruimte`,
     heroOver:    (n) => `BOVEN budget — ${n} km te veel privé gereden`,
+    heroPenaltyNow: (e) => `Als je vandaag afrekent: ± € ${e} boete`,
+    progressBudgetMark: (n) => `budget ${n}`,
+    chartBudgetShort: '41/dag',
+    chartBudgetLine:  'Maandbudget (41/dag)',
+    chartCurrentMonth: 'Lopende maand',
+    tripsN: (n) => `${n} rit${n !== 1 ? 'ten' : ''}`,
     // dynamic stat subs
     daysSub:        (total) => `van ${total} leasedagen`,
     daysSubEmpty:   'stel leasedatum in',
@@ -1127,8 +1162,9 @@ const TRANSLATIONS = {
     toastCleared:    'Alles gewist.',
     confirmDeleteAll:(n) => `Alle ${n} ritten verwijderen?`,
     confirmClearAll: 'Alles wissen (ritten + instellingen)?',
-    importResult: (added, oor, skip) => {
+    importResult: (added, oor, skip, dup) => {
       let m = `${added} rit${added !== 1 ? 'ten' : ''} geïmporteerd.`;
+      if (dup)  m += ` ${dup} stond${dup !== 1 ? 'en' : ''} er al in.`;
       if (oor)  m += ` ${oor} buiten leaseperiode.`;
       if (skip) m += ` ${skip} overgeslagen.`;
       return m;
@@ -1273,6 +1309,12 @@ const TRANSLATIONS = {
     heroIdle:    'Enter your odometer reading and lease dates to get started',
     heroUnder:   (n) => `UNDER budget — ${n} km remaining`,
     heroOver:    (n) => `OVER budget — ${n} km too many private km`,
+    heroPenaltyNow: (e) => `If settled today: ± € ${e} penalty`,
+    progressBudgetMark: (n) => `budget ${n}`,
+    chartBudgetShort: '41/day',
+    chartBudgetLine:  'Monthly budget (41/day)',
+    chartCurrentMonth: 'Current month',
+    tripsN: (n) => `${n} trip${n !== 1 ? 's' : ''}`,
     // dynamic stat subs
     daysSub:        (total) => `of ${total} lease days`,
     daysSubEmpty:   'set lease start date',
@@ -1312,8 +1354,9 @@ const TRANSLATIONS = {
     toastCleared:    'All data cleared.',
     confirmDeleteAll:(n) => `Delete all ${n} trips?`,
     confirmClearAll: 'Clear all data (trips + settings)?',
-    importResult: (added, oor, skip) => {
+    importResult: (added, oor, skip, dup) => {
       let m = `${added} trip${added !== 1 ? 's' : ''} imported.`;
+      if (dup)  m += ` ${dup} already in the list.`;
       if (oor)  m += ` ${oor} outside lease period.`;
       if (skip) m += ` ${skip} skipped.`;
       return m;
@@ -1620,6 +1663,9 @@ function fmt(n, abs) {
   if (n === null || n === undefined || isNaN(n)) return '—';
   return Math.round(abs ? Math.abs(n) : n).toLocaleString(T('locale'));
 }
+function nfmt(n, dec) { return n.toLocaleString(T('locale'), { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+function signed(n) { return (n < 0 ? '\u2212' : '+') + Math.round(Math.abs(n)).toLocaleString(T('locale')); }
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const r = raw / p; return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * p; }
 function fmtDate(iso) {
   if (!iso) return '—';
   const [y, m, d] = iso.split('-');
@@ -1634,6 +1680,7 @@ function renderStats() {
   const hVal  = document.getElementById('heroValue');
   const hDesc = document.getElementById('heroDesc');
   const hIcon = document.getElementById('heroIcon');
+  const hExtra = document.getElementById('heroExtra'); hExtra.hidden = true;
   if (s.privateVsBudget !== null) {
     const abs = Math.abs(Math.round(s.privateVsBudget));
     const absStr = abs.toLocaleString(T('locale'));
@@ -1645,6 +1692,7 @@ function renderStats() {
     } else {
       hero.className = 'hero over';
       hDesc.textContent = T('heroOver', absStr);
+      hExtra.textContent = T('heroPenaltyNow', nfmt(abs * PENALTY_RATE, 0)); hExtra.hidden = false;
       hIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
     }
   } else {
@@ -1757,10 +1805,20 @@ function renderStats() {
   const prog = document.getElementById('progressCard');
   if (s.privateRatio !== null) {
     prog.style.display = 'block';
-    const pct  = Math.min(s.privateRatio, 100);
+    const scale = Math.max(s.actualPrivate, s.privateBudget) || 1;
     const fill = document.getElementById('progressFill');
-    fill.style.width  = pct + '%';
-    fill.className    = 'progress-bar' + (s.privateRatio >= 100 ? ' danger' : s.privateRatio >= 80 ? ' warning' : '');
+    const over = document.getElementById('progressOver');
+    const mark = document.getElementById('progressMark');
+    const budPct = s.privateBudget / scale * 100;
+    fill.style.width = Math.min(s.actualPrivate, s.privateBudget) / scale * 100 + '%';
+    over.style.left  = budPct + '%';
+    over.style.width = Math.max(0, s.actualPrivate - s.privateBudget) / scale * 100 + '%';
+    const isOver = s.actualPrivate > s.privateBudget;
+    mark.hidden = !isOver; mark.style.left = `calc(${budPct}% - 1px)`;
+    document.getElementById('progressMarkLbl').textContent = T('progressBudgetMark', fmt(s.privateBudget));
+    prog.classList.toggle('has-mark', isOver);
+    if (isOver) fill.style.borderRadius = '99px 0 0 99px'; else fill.style.borderRadius = '';
+    fill.className    = 'progress-bar' + (isOver ? '' : s.privateRatio >= 90 ? ' warning' : '');
     document.getElementById('progressLabel').textContent =
       fmt(s.actualPrivate) + ' / ' + fmt(s.privateBudget) + ' km (' + Math.round(s.privateRatio) + '%)';
   } else { prog.style.display = 'none'; }
@@ -1775,11 +1833,26 @@ function renderTable() {
     return;
   }
   const sorted = [...trips].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  tb.innerHTML = sorted.map(t => `<tr>
+  const kmFmt = v => v.toLocaleString(T('locale'), { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  const totals = {};
+  sorted.forEach(t => { const k = (t.date || '').slice(0, 7); totals[k] = totals[k] || { km: 0, n: 0 }; totals[k].km += parseFloat(t.km) || 0; totals[k].n++; });
+  const trash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>';
+  let prev = null, html = '';
+  sorted.forEach(t => {
+    const k = (t.date || '').slice(0, 7);
+    if (k !== prev) {
+      prev = k;
+      const [y, m] = k.split('-').map(Number);
+      const name = y ? new Date(y, m - 1, 1).toLocaleDateString(T('locale'), { month: 'long', year: 'numeric' }) : '—';
+      html += `<tr class="month-row"><td>${name}</td><td class="km">${kmFmt(totals[k].km)} km · ${T('tripsN', totals[k].n)}</td><td></td></tr>`;
+    }
+    html += `<tr>
     <td>${fmtDate(t.date)}</td>
-    <td class="km">${parseFloat(t.km).toLocaleString(T('locale'), {minimumFractionDigits:0, maximumFractionDigits:1})} km</td>
-    <td style="text-align:right"><button class="btn btn-danger-outline btn-sm" onclick="deleteTrip('${t.id}')">${T('btnDelete')}</button></td>
-  </tr>`).join('');
+    <td class="km">${kmFmt(parseFloat(t.km))} km</td>
+    <td style="text-align:right"><button class="btn-trip-del" onclick="deleteTrip('${t.id}')" title="${T('btnDelete')} ${fmtDate(t.date)}" aria-label="${T('btnDelete')} ${fmtDate(t.date)}">${trash}</button></td>
+  </tr>`;
+  });
+  tb.innerHTML = html;
 }
 
 /* ─── Actions ─── */
@@ -1839,19 +1912,26 @@ function importRows(rows, hdr) {
   const kc = findCol(hdr, ['distance','km','kilometers','afstand','kilometer']);
   if (!dc || !kc) { showUploadMsg(T('uploadBadCols', hdr), 'error'); return; }
   const d = getData(); const { leaseStart, leaseEnd } = d.settings;
-  let added = 0, skip = 0, oor = 0;
+  let added = 0, skip = 0, oor = 0, dup = 0;
+  // Dedup on date + km. Counted per key, so two identical trips on one day in the file
+  // are both kept, while re-importing the same export adds nothing.
+  const tripKey = (date, km) => `${date}|${Math.round(km * 100)}`;
+  const have = {};
+  d.trips.forEach(t => { const k = tripKey(t.date, parseFloat(t.km) || 0); have[k] = (have[k] || 0) + 1; });
   rows.forEach(row => {
     const rd = row[dc], rk = row[kc]; if (!rd || !rk) { skip++; return; }
     const iso = parseDate(rd), km = parseFloat(String(rk).replace(',', '.'));
     if (!iso || isNaN(km) || km <= 0) { skip++; return; }
     if (leaseStart && iso < leaseStart) { oor++; return; }
     if (leaseEnd   && iso > leaseEnd)   { oor++; return; }
+    const k = tripKey(iso, km);
+    if (have[k] > 0) { have[k]--; dup++; return; }
     d.trips.push({ id: genId(), date: iso, km }); added++;
   });
   save(d); render();
-  const msg = T('importResult', added, oor, skip);
+  const msg = T('importResult', added, oor, skip, dup);
   showUploadMsg(msg, 'success');
-  if (added > 0) showToast(msg, 'success');
+  if (added > 0 || dup > 0) showToast(msg, "success");
 }
 function parseDate(raw) {
   if (!raw) return null;
@@ -2028,8 +2108,8 @@ function getMonthlyData(period) {
 
 function renderBarChart(data) {
   const svg = document.getElementById('barChart');
-  const W = 820, H = 210;
-  const ml = 62, mr = 25, mt = 24, mb = 48;
+  const W = 820, H = 200;
+  const ml = 62, mr = 44, mt = 22, mb = 38;
   const dw = W - ml - mr, dh = H - mt - mb;
   const n = data.length;
   if (!n) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" class="chart-empty" text-anchor="middle">${T('chartEmpty')}</text>`; return; }
@@ -2039,29 +2119,27 @@ function renderBarChart(data) {
   if (!allVals.length) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" class="chart-empty" text-anchor="middle">${T('chartEmpty')}</text>`; return; }
 
   const avgBudgetPerMonth = DAILY_PRIVATE * 30.44;
-  const minRaw = Math.min(...allVals, avgBudgetPerMonth);
+  // Bars start at zero: a cut-off axis makes small months look empty
   const maxRaw = Math.max(...allVals, avgBudgetPerMonth);
-  const span = maxRaw - minRaw || 100;
-  const yMin = Math.max(0, Math.floor((minRaw - span * 0.15) / 100) * 100);
-  const yMax = Math.ceil((maxRaw + span * 0.08) / 100) * 100;
-  const yRange = yMax - yMin || 1;
+  const step = niceStep(maxRaw * 1.1 / 4);
+  const yMin = 0, yMax = Math.ceil(maxRaw * 1.1 / step) * step;
+  const yRange = yMax || 1;
 
   const gap = dw / n;
   const barW = Math.min(gap * 0.62, 44);
   let out = '';
 
   // Gridlines + Y labels
-  for (let i = 0; i <= 4; i++) {
-    const v = yMin + (i / 4) * yRange;
-    const y = mt + dh * (1 - i / 4);
+  for (let v = 0; v <= yMax + 0.001; v += step) {
+    const y = mt + dh * (1 - v / yRange);
     out += `<line x1="${ml}" y1="${y.toFixed(1)}" x2="${W-mr}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
-    out += `<text x="${ml-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="chart-lbl">${Math.round(v)}</text>`;
+    out += `<text x="${ml-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="chart-lbl">${Math.round(v).toLocaleString(T('locale'))}</text>`;
   }
 
   // Budget reference line at 41/day × 30.44
   const budgetLineY = (mt + dh - ((avgBudgetPerMonth - yMin) / yRange) * dh).toFixed(1);
   out += `<line x1="${ml}" y1="${budgetLineY}" x2="${W-mr}" y2="${budgetLineY}" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="6,4" opacity=".6"/>`;
-  out += `<text x="${W-mr+3}" y="${(parseFloat(budgetLineY)+4).toFixed(1)}" class="chart-lbl" opacity=".7">41/d</text>`;
+  out += `<text x="${W-mr+3}" y="${(parseFloat(budgetLineY)+4).toFixed(1)}" class="chart-lbl" opacity=".8" fill="var(--amber)">${T('chartBudgetShort')}</text>`;
 
   // Bars
   data.forEach((d, i) => {
@@ -2078,19 +2156,17 @@ function renderBarChart(data) {
     const fill    = isFuture ? '#5b9bd5' : isCurrent ? (val > effectiveBudget ? 'var(--amber)' : 'var(--green)') : (val > budgetKm ? 'var(--red)' : 'var(--green)');
     const opacity = (isFuture || isCurrent) ? '.5' : '.8';
     out += `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="3" fill="${fill}" opacity="${opacity}"/>`;
-    if (barH > 18) out += `<text x="${cx.toFixed(1)}" y="${(mt+dh-barH-5).toFixed(1)}" text-anchor="middle" class="chart-val">${Math.round(val)}</text>`;
+    if (barH > 18) out += `<text x="${cx.toFixed(1)}" y="${(mt+dh-barH-5).toFixed(1)}" text-anchor="middle" class="chart-val">${Math.round(val).toLocaleString(T('locale'))}</text>`;
     out += `<text x="${cx.toFixed(1)}" y="${(mt+dh+16).toFixed(1)}" text-anchor="middle" class="chart-lbl">${moLbl}</text>`;
     if (mo === '01' || i === 0) out += `<text x="${cx.toFixed(1)}" y="${(mt+dh+30).toFixed(1)}" text-anchor="middle" class="chart-lbl">${yr}</text>`;
   });
 
-  // Legend
-  out += `<rect x="${ml}" y="${H-9}" width="10" height="10" rx="2" fill="var(--green)" opacity=".8"/>`;
-  out += `<text x="${ml+14}" y="${H-1}" class="legend-lbl">${T('chartUnderBudget')}</text>`;
-  out += `<rect x="${ml+120}" y="${H-9}" width="10" height="10" rx="2" fill="var(--red)" opacity=".8"/>`;
-  out += `<text x="${ml+134}" y="${H-1}" class="legend-lbl">${T('chartOverBudget')}</text>`;
-  out += `<rect x="${ml+230}" y="${H-9}" width="10" height="10" rx="2" fill="#5b9bd5" opacity=".35"/>`;
-  out += `<text x="${ml+244}" y="${H-1}" class="legend-lbl">${T('chartProjected')}</text>`;
-
+  document.getElementById('barLegend').innerHTML =
+    `<span><i style="background:var(--green);opacity:.8"></i>${T('chartUnderBudget')}</span>` +
+    `<span><i style="background:var(--red);opacity:.8"></i>${T('chartOverBudget')}</span>` +
+    `<span><i style="background:var(--amber);opacity:.5"></i>${T('chartCurrentMonth')}</span>` +
+    `<span><i style="background:#5b9bd5;opacity:.5"></i>${T('chartProjected')}</span>` +
+    `<span><i class="dash" style="color:var(--amber)"></i>${T('chartBudgetLine')}</span>`;
   out += `<line x1="${ml}" y1="${mt}" x2="${ml}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
   out += `<line x1="${ml}" y1="${mt+dh}" x2="${W-mr}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
   svg.innerHTML = out;
@@ -2099,7 +2175,7 @@ function renderBarChart(data) {
 function renderLineChart(data) {
   const svg = document.getElementById('lineChart');
   const W = 820, H = 180;
-  const ml = 62, mr = 15, mt = 20, mb = 44;
+  const ml = 62, mr = 15, mt = 16, mb = 34;
   const dw = W - ml - mr, dh = H - mt - mb;
   const n = data.length;
   if (!n) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" class="chart-empty" text-anchor="middle">${T('chartEmpty')}</text>`; return; }
@@ -2118,7 +2194,8 @@ function renderLineChart(data) {
   // Scale including all projected values
   const maxCumBudget = cumData[n-1].cumBudget;
   const maxCumPriv = cumData.reduce((m, d) => d.cumPriv !== null ? Math.max(m, d.cumPriv) : m, 0);
-  const roundMax = Math.ceil(Math.max(maxCumBudget, maxCumPriv, 1) / 100) * 100;
+  const lstep = niceStep(Math.max(maxCumBudget, maxCumPriv, 1) / 4);
+  const roundMax = Math.ceil(Math.max(maxCumBudget, maxCumPriv, 1) / lstep) * lstep;
 
   const xOf = i => ml + (n > 1 ? (i / (n - 1)) * dw : dw / 2);
   const yOf = v => Math.min(mt + dh, Math.max(mt, mt + dh - (v / roundMax) * dh));
@@ -2126,10 +2203,10 @@ function renderLineChart(data) {
   let out = '';
 
   // Gridlines + Y labels
-  for (let i = 0; i <= 4; i++) {
-    const y = mt + dh * (1 - i / 4);
+  for (let v = 0; v <= roundMax + 0.001; v += lstep) {
+    const y = mt + dh * (1 - v / roundMax);
     out += `<line x1="${ml}" y1="${y.toFixed(1)}" x2="${W-mr}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
-    out += `<text x="${ml-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="chart-lbl">${Math.round((i/4)*roundMax)}</text>`;
+    out += `<text x="${ml-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="chart-lbl">${Math.round(v).toLocaleString(T('locale'))}</text>`;
   }
 
   // Budget line (amber, solid, through all months)
@@ -2171,14 +2248,10 @@ function renderLineChart(data) {
     if (mo === '01' || i === 0) out += `<text x="${xOf(i).toFixed(1)}" y="${(mt+dh+28).toFixed(1)}" text-anchor="middle" class="chart-lbl">${yr}</text>`;
   });
 
-  // Legend
-  out += `<circle cx="${ml}" cy="${H-8}" r="4" fill="var(--green)"/>`;
-  out += `<text x="${ml+9}" y="${H-4}" class="legend-lbl">${T('chartPrivate')}</text>`;
-  out += `<circle cx="${ml+120}" cy="${H-8}" r="4" fill="var(--amber)" opacity=".7"/>`;
-  out += `<text x="${ml+129}" y="${H-4}" class="legend-lbl">${T('chartBudget')}</text>`;
-  out += `<line x1="${ml+220}" y1="${H-8}" x2="${ml+236}" y2="${H-8}" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="4,3" opacity=".6"/>`;
-  out += `<text x="${ml+240}" y="${H-4}" class="legend-lbl">${T('chartProjected')}</text>`;
-
+  document.getElementById('lineLegend').innerHTML =
+    `<span><i class="line" style="color:var(--green)"></i>${T('chartPrivate')}</span>` +
+    `<span><i class="line" style="color:var(--amber);opacity:.7"></i>${T('chartBudget')}</span>` +
+    `<span><i class="dash" style="color:var(--green);opacity:.6"></i>${T('chartProjected')}</span>`;
   out += `<line x1="${ml}" y1="${mt}" x2="${ml}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
   out += `<line x1="${ml}" y1="${mt+dh}" x2="${W-mr}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
   svg.innerHTML = out;
@@ -2230,13 +2303,13 @@ function renderForecast() {
   const vb = f.projVsBudget, pen = f.projPenalty;
   const vbColor  = vb  === null ? '' : vb  >= 0 ? 'green' : 'red';
   const penColor = pen === null ? '' : pen === 0 ? 'green' : 'red';
-  const vbStr  = vb  === null ? '—' : `${vb >= 0 ? '+' : ''}${Math.round(vb).toLocaleString(locale)} km`;
+  const vbStr  = vb  === null ? '—' : `${signed(vb)} km`;
   const penStr = pen === null ? '—' : `€ ${pen.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const privPaceColor = f.avgDailyPriv !== null ? (f.avgDailyPriv <= DAILY_PRIVATE ? 'green' : 'red') : '';
   row.innerHTML = `
     <div class="stat"><div class="indicator ${privPaceColor}"></div>
       <div class="stat-lbl">${T('forecastPace')}</div>
-      <div class="stat-val ${privPaceColor}">${f.avgDailyPriv !== null ? f.avgDailyPriv.toFixed(1) : '—'}</div>
+      <div class="stat-val ${privPaceColor}">${f.avgDailyPriv !== null ? nfmt(f.avgDailyPriv, 1) : '—'}</div>
       <div class="stat-sub">${T('forecastPaceKm')}</div>
     </div>
     <div class="stat"><div class="indicator blue"></div>
@@ -2279,7 +2352,7 @@ function renderInsights() {
   if (f) {
     if (f.avgDailyPriv !== null) {
       const privIcon = f.avgDailyPriv <= DAILY_PRIVATE ? 'green' : 'red';
-      insights.push({ icon: privIcon, text: T('insightPrivatePace', f.avgDailyPriv.toFixed(1)) });
+      insights.push({ icon: privIcon, text: T('insightPrivatePace', nfmt(f.avgDailyPriv, 1)) });
     }
     if (f.projVsBudget !== null) {
       const over = f.projVsBudget < 0;
