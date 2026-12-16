@@ -22,21 +22,20 @@ CLAUDE.md
 
 ## Architecture — km-tracker.html
 
-### Design (v2.0, "road signage")
+### Design (v2.1: back to the v1.8 look)
 
-Light UI with a dark variant via `prefers-color-scheme`. Tokens are CSS variables at the top of `<style>`: sign blue `--sign`, asphalt ink `--ink`, mist page `--page`, plate yellow `--plate` (focus ring + attention only), status `--over` / `--under`, chart `--chart` / `--chart-proj`. Type: Barlow (UI) + Barlow Semi Condensed (figures, headings). No ALL-CAPS labels, no card grid: the hero is a motorway distance sign, the rest are panels with label-left / figure-right ledgers.
+v2.0 had a light "road signage" redesign; the user rejected it (less playful, over/under not obvious by colour). v2.1 restores the v1.8 dark UI: animated road with cars in the header, red/green hero card for over/under budget, coloured stat cards. Keep that style.
 
 ### Layout (top → bottom)
-1. `<head>` — SheetJS CDN, Google Fonts (Barlow), all CSS
-2. Top bar (brand, date, version/update chip, NL/EN, IBS help)
-3. Notices: `#updateBanner`, `#readingReminderBanner`, `#backupBanner` (`.notice`, shown with `.visible`)
-4. Hero: `#sign` (`renderSign()`) + `#road` lease-timeline SVG (`renderRoad()`: car = share of whole-lease private budget used, post = share of lease time passed; the car animates in once)
-5. Two panels: `#ledgerNow` (`renderLedger()`) and `#forecastRow` + `#insightsCard` (`renderForecast()`, `renderInsights()`)
-6. `#sec-monthly`: bar chart, line chart, table view (`renderMonthly()`)
-7. `#sec-trips`: drop zone + trips grouped per month in `<details>` (`renderTable()`)
-8. `#sec-readings`: odometer log
-9. `#sec-settings`: lease dates, odometer, backup/autosave, clear-all
-10. `<script>` — all JS
+1. `<head>` — SheetJS CDN, all CSS
+2. Header with animated road, date, version/update chip, NL/EN, help
+3. Banners: update, `#readingReminderBanner`, `#backupBanner`
+4. **Odometer card** (`.odo-card`, `#totalKm` + `updateOdometer()`): at the top because it is updated most often. Saves `settings.totalKm` and upserts today's reading; refuses a value below the last earlier reading. `#odoLast` shows when it was last updated (`renderOdoLast()`).
+5. `#sec-dashboard` (hero + 8 stat cards + progress bar, `renderStats()`)
+6. `#sec-monthly` (bar + line chart, 6M/12M/48M), `#sec-forecast`, `#sec-insights`
+7. `#sec-upload`, `#sec-trips`
+8. `#sec-readings` (odometer log, collapsed), `#sec-settings` (lease dates, clear-all, autosave; collapsed, opened automatically when no lease start is set)
+9. `<script>` — all JS
 
 ### Data model (localStorage)
 
@@ -66,12 +65,12 @@ Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day bu
 | `save(d)` | Persists data object to localStorage |
 | `calcStats()` | Computes all derived stats (elapsed days, private km, budget, etc.) |
 | `render()` | Calls all render* functions |
-| `renderSign()` / `renderRoad(s)` | Hero sign + lease-timeline road |
-| `renderLedger()` | "Stand van zaken" ledger |
-| `renderTable()` | Trips grouped per month (`<details>`, open state kept in `openMonths`) |
-| `renderMonthly()` | Bar chart, line chart and table view (SVG, no chart library) |
-| `renderForecast()` | "Als je zo doorrijdt" ledger |
-| `renderInsights()` | Action list under the forecast |
+| `updateOdometer()` / `renderOdoLast()` | Top odometer card: save km-stand + today's reading / "laatst bijgewerkt" |
+| `renderStats()` | Hero (red/green) + stat cards + progress bar |
+| `renderTable()` | Trip list |
+| `renderMonthly()` | Bar + line chart (SVG, no chart library) |
+| `renderForecast()` | Lease-end forecast cards |
+| `renderInsights()` | Insights list |
 | `handleFile(file)` | Entry point for CSV/XLSX/XLS import |
 | `parseCsv(text)` | Parses CSV, calls `importRows()` |
 | `parseExcel(buf)` | Parses XLSX via SheetJS, calls `importRows()` |
@@ -89,22 +88,15 @@ Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day bu
 
 ### i18n
 
-Two locales: `nl` (default) and `en`. Strings live in `TRANSLATIONS`. `T('key')` looks up current `lang`. Static markup uses attributes that `applyTranslations()` fills: `data-i18n` (text), `data-i18n-html`, `data-i18n-ph` (placeholder), `data-i18n-title` (title + aria-label), `data-i18n-aria`. Add a key to **both** locales.
+Two locales: `nl` (default) and `en`. Strings live in `TRANSLATIONS`. `T('key')` looks up current `lang`. `applyTranslations()` sets each static element by id. Add a key to **both** locales.
 
 ### Monthly figures
 
-`getMonthlyData('now'|'all')` builds odometer points from the readings plus two anchors that match `calcStats()`: 0 km the day before lease start and `settings.totalKm` today. A month's private km = interpolated odometer at its last lease day − the day before its first lease day − business km. Outside the known points nothing is guessed (old bug: months before the first reading showed 0). Monthly totals add up to `calcStats().actualPrivate`. `source` is `readings` when both ends fall between real readings, else `estimate`. Use `isoLocal()` / `parseIso()` for dates, never `toISOString()` (UTC shift in NL).
+`getMonthlyData('6m'|'12m'|'48m')`: per month, private km = odometer at month end − odometer the day before the month (first month: day before lease start) − business km. `interpolateKm(date, pts)` interpolates over `buildOdoPoints()` = readings + anchors (0 km the day before lease start, `settings.totalKm` today) and returns null outside that range (old bug: months before the first reading showed 0). Past months add up to `calcStats().actualPrivate`. Use `isoLocal()` / `parseIso()` for dates, never `toISOString()` (UTC shift in NL); day counts use `Math.round` (DST).
 
 ### Charts (no external library)
 
-SVG drawn in JS, sized to the container width (re-rendered on resize), styled with CSS classes so dark mode works.
-- Bar chart: private km per month (range "Tot nu" / "Hele lease"; future months = forecast in `--chart-proj`), dashed monthly budget reference line, hover/focus tooltip per month.
-- Line chart: running private total vs straight budget line, dotted forecast to lease end, crosshair tooltip (arrow keys when focused).
-- Table view (`renderMonthTable()`) carries every value for accessibility.
-
-### Import format
-
-CSV/XLSX must have columns `Date` and `Distance` (case-insensitive). Also accepts Dutch aliases: `datum`, `dag`, `afstand`, `kilometers`. Trips outside the lease period are silently skipped.
+SVG drawn in JS (`renderBarChart`, `renderLineChart`) with a fixed viewBox.
 
 ### Collapsible sections
 
