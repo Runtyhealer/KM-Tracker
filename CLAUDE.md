@@ -34,9 +34,17 @@ CLAUDE.md
 // Key: 'km_tracker_v2'  Lang key: 'km_lang'
 {
   settings: { leaseStart: 'YYYY-MM-DD', leaseEnd: 'YYYY-MM-DD', totalKm: '24500' },
-  trips: [{ id: string, date: 'YYYY-MM-DD', km: number }]
+  trips: [{ id: string, date: 'YYYY-MM-DD', km: number }],
+  readings: [{ id: string, date: 'YYYY-MM-DD', km: number }],
+  updatedAt: number   // ms, set by save(); used to pick the newer copy when syncing with the data file
 }
+// Key: 'km_backup_meta' → { lastBackup: ms, snoozeUntil: ms }
+// IndexedDB 'km_tracker_fs' / store 'handles' / key 'datafile' → FileSystemFileHandle of the autosave file
 ```
+
+### Autosave / backup (v1.8)
+
+localStorage is wiped with browser data, so `save()` also calls `scheduleAutosave()`, which writes the full dataset (same JSON as `exportJson()`) to a user-picked file via the File System Access API (Edge/Chrome only, also on `file://`). After a browser restart the permission usually has to be re-granted with one click ("Hervatten"). `syncWithFile(preferFile)` picks the newer copy; an empty side never overwrites a filled one, and a browser copy with fewer trips+readings than the file asks for confirmation. `clearAll()` disconnects autosave first so the file is kept. Other browsers get a backup reminder banner (`renderBackupBanner()`, after 14 days without backup, snooze 3 days).
 
 Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day budget)
 
@@ -56,9 +64,14 @@ Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day bu
 | `handleFile(file)` | Entry point for CSV/XLSX/XLS import |
 | `parseCsv(text)` | Parses CSV, calls `importRows()` |
 | `parseExcel(buf)` | Parses XLSX via SheetJS, calls `importRows()` |
-| `importRows(rows, hdr)` | Deduplicates, filters by lease period, saves trips |
+| `importRows(rows, hdr)` | Filters by lease period, saves trips (does **not** deduplicate: re-importing doubles trips) |
 | `parseDate(raw)` | Normalises ISO / DD-MM-YYYY / Excel serial → YYYY-MM-DD |
 | `exportCsv()` | Downloads trips as CSV |
+| `exportJson()` / `handleJsonFile(f)` | Full JSON backup / restore; export also records `lastBackup` |
+| `initAutosave()` | On load: restore file handle from IndexedDB, sync if permission granted, else state `paused` |
+| `setupAutosave()` / `openDataFile()` | Pick a new data file (writes browser data) / open an existing one (loads it) |
+| `resumeAutosave()` / `disconnectAutosave()` | Re-grant permission and sync / forget the file (file untouched) |
+| `renderAutosave()` | Status row in Settings + `renderBackupBanner()`; called from `render()` |
 | `T(key, ...args)` | i18n helper — returns translated string or calls fn |
 | `toggleLang()` | Switches NL ↔ EN, re-renders |
 | `applyTranslations()` | Pushes all translated strings into the DOM |

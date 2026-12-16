@@ -10,6 +10,7 @@ A browser-based kilometer registration tool for tracking business and private mi
 - **Export** your data as CSV or JSON
 - **EN/NL language toggle**
 - All data stays in the browser (localStorage) — nothing is sent to a server
+- **Autosave to a file** (Edge/Chrome): pick a JSON file once (e.g. in OneDrive) and every change is saved there, so clearing browser data no longer loses your settings and odometer log. Other browsers get a backup reminder.
 
 ## Usage
 

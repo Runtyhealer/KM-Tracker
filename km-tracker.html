@@ -607,6 +607,19 @@
     font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s;
   }
   .btn-reading-enter:hover { opacity: .85; }
+
+  /* ═══ BACKUP / AUTOSAVE ═══ */
+  .reading-reminder.backup-banner { background: linear-gradient(135deg, rgba(59,130,246,.15) 0%, rgba(99,102,241,.12) 100%); border-color: rgba(59,130,246,.4); }
+  .reading-reminder.backup-banner.warn { background: linear-gradient(135deg, rgba(239,68,68,.15) 0%, rgba(245,158,11,.12) 100%); border-color: rgba(239,68,68,.4); }
+  .backup-banner .btn-reading-enter { background: var(--accent); color: #fff; }
+  .autosave-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--glass-border); }
+  .autosave-status { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; font-size: 13px; color: var(--text-dim); }
+  .autosave-status strong { color: var(--text-bright); font-weight: 600; }
+  .as-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--text-dim); }
+  .as-dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .as-dot.amber { background: var(--amber); }
+  .as-dot.red   { background: var(--red); }
+  .autosave-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -712,6 +725,19 @@
   </div>
 </div>
 
+<!-- ═══ BACKUP BANNER ═══ -->
+<div class="reading-reminder backup-banner" id="backupBanner">
+  <div style="font-size:18px;flex-shrink:0" id="backupBannerIcon">💾</div>
+  <div class="reading-reminder-text">
+    <strong id="backupBannerTitle"></strong>
+    <span id="backupBannerSub"></span>
+  </div>
+  <div class="reading-reminder-actions">
+    <button class="btn-reading-enter" id="backupBannerBtn"></button>
+    <button class="btn-update-dismiss" onclick="dismissBackupBanner()">✕</button>
+  </div>
+</div>
+
 <!-- ═══ INFO MODAL ═══ -->
 <div class="modal-overlay" id="infoModal" onclick="closeInfoOnBg(event)">
   <div class="modal">
@@ -759,6 +785,10 @@
         <div class="form-group" style="justify-content:flex-end">
           <button class="btn btn-ghost btn-sm" onclick="clearAll()" id="btnClearAll">Alles wissen</button>
         </div>
+      </div>
+      <div class="autosave-row">
+        <div class="autosave-status"><span class="as-dot" id="asDot"></span><span id="asStatus"></span></div>
+        <div class="autosave-actions" id="asActions"></div>
       </div>
     </div>
   </div>
@@ -979,12 +1009,16 @@
 
 <script>
 /* ─── Storage ─── */
-const APP_VERSION   = '1.7';
+const APP_VERSION   = '1.8';
 const STORAGE_KEY   = 'km_tracker_v2';
 const DAILY_PRIVATE = 41;
 
 function load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; } }
-function save(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+function save(d) {
+  d.updatedAt = Date.now();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+  scheduleAutosave();
+}
 function getData() {
   const d = load();
   return { settings: d.settings || { leaseStart:'', leaseEnd:'', totalKm:'' }, trips: d.trips || [], readings: d.readings || [] };
@@ -1146,6 +1180,34 @@ const TRANSLATIONS = {
     readingReminderTitle: 'Kilometerstand invoeren',
     readingReminderSub:   'Het is bijna het einde van de maand — voer je km-stand in voor een nauwkeurig overzicht',
     readingReminderBtn:   'Invoeren',
+    // autosave / backup
+    asUnsupported:   (b) => `Autosave naar een bestand werkt alleen in Edge en Chrome. Laatste back-up: <strong>${b}</strong>`,
+    asOff:           (b) => `Autosave uit: je data staat alleen in deze browser. Laatste back-up: <strong>${b}</strong>`,
+    asConnected:     (f, t) => `Autosave aan → <strong>${f}</strong>${t ? ` · opgeslagen ${t}` : ''}`,
+    asPaused:        (f) => `Autosave gepauzeerd: de browser vraagt opnieuw toestemming voor <strong>${f}</strong>`,
+    asError:         (m) => `Opslaan naar bestand mislukt: <strong>${m}</strong>`,
+    asNever:         'nooit',
+    asToday:         'vandaag',
+    asDaysAgo:       (n) => n === 1 ? 'gisteren' : `${n} dagen geleden`,
+    asBtnSetup:      'Autosave instellen',
+    asBtnOpen:       'Databestand openen',
+    asBtnResume:     'Hervatten',
+    asBtnDisconnect: 'Ontkoppelen',
+    asBtnDownload:   'Back-up downloaden',
+    asToastOn:       (f) => `Autosave aan: elke wijziging wordt opgeslagen in ${f}.`,
+    asToastLoaded:   (n) => `Data geladen uit bestand (${n} ritten).`,
+    asToastOff:      'Autosave ontkoppeld. Het bestand zelf is niet gewijzigd.',
+    asToastFail:     (m) => `Autosave mislukt: ${m}`,
+    asToastBadFile:  'Dit bestand is geen geldige KM Tracker back-up.',
+    asToastClearKept:'Autosave is ontkoppeld; je databestand is bewaard.',
+    asConfirmLoad:   (l, f) => `Deze browser heeft ${l} ritten, je databestand ${f}. Gegevens uit het bestand laden?\n\nOK = bestand laden · Annuleren = bestand overschrijven met deze browser`,
+    bbEmptyTitle:    'Geen gegevens gevonden',
+    bbEmptySub:      'Was je data gewist? Herstel het uit je databestand of JSON-back-up.',
+    bbPausedTitle:   'Autosave gepauzeerd',
+    bbPausedSub:     (f) => `Klik op Hervatten om weer op te slaan in ${f}.`,
+    bbNoBackupTitle: 'Je data staat alleen in deze browser',
+    bbNoBackupSub:   (b) => `Laatste back-up: ${b}. Browserdata wissen = alles kwijt. Zet autosave aan naar een bestand in OneDrive.`,
+    bbNoBackupSubDl: (b) => `Laatste back-up: ${b}. Browserdata wissen = alles kwijt. Download een back-up.`,
   },
   en: {
     pageTitle:        'Mileage Tracker',
@@ -1298,6 +1360,34 @@ const TRANSLATIONS = {
     readingReminderTitle: 'Enter odometer reading',
     readingReminderSub:   'End of month is near — enter your odometer reading for an accurate overview',
     readingReminderBtn:   'Enter',
+    // autosave / backup
+    asUnsupported:   (b) => `Autosave to a file only works in Edge and Chrome. Last backup: <strong>${b}</strong>`,
+    asOff:           (b) => `Autosave off: your data only lives in this browser. Last backup: <strong>${b}</strong>`,
+    asConnected:     (f, t) => `Autosave on → <strong>${f}</strong>${t ? ` · saved ${t}` : ''}`,
+    asPaused:        (f) => `Autosave paused: the browser needs permission again for <strong>${f}</strong>`,
+    asError:         (m) => `Saving to file failed: <strong>${m}</strong>`,
+    asNever:         'never',
+    asToday:         'today',
+    asDaysAgo:       (n) => n === 1 ? 'yesterday' : `${n} days ago`,
+    asBtnSetup:      'Set up autosave',
+    asBtnOpen:       'Open data file',
+    asBtnResume:     'Resume',
+    asBtnDisconnect: 'Disconnect',
+    asBtnDownload:   'Download backup',
+    asToastOn:       (f) => `Autosave on: every change is saved to ${f}.`,
+    asToastLoaded:   (n) => `Data loaded from file (${n} trips).`,
+    asToastOff:      'Autosave disconnected. The file itself was not changed.',
+    asToastFail:     (m) => `Autosave failed: ${m}`,
+    asToastBadFile:  'This file is not a valid KM Tracker backup.',
+    asToastClearKept:'Autosave disconnected; your data file was kept.',
+    asConfirmLoad:   (l, f) => `This browser has ${l} trips, your data file has ${f}. Load the data from the file?\n\nOK = load file · Cancel = overwrite file with this browser`,
+    bbEmptyTitle:    'No data found',
+    bbEmptySub:      'Was your data wiped? Restore it from your data file or JSON backup.',
+    bbPausedTitle:   'Autosave paused',
+    bbPausedSub:     (f) => `Click Resume to keep saving to ${f}.`,
+    bbNoBackupTitle: 'Your data only lives in this browser',
+    bbNoBackupSub:   (b) => `Last backup: ${b}. Clearing browser data = everything gone. Turn on autosave to a file in OneDrive.`,
+    bbNoBackupSubDl: (b) => `Last backup: ${b}. Clearing browser data = everything gone. Download a backup.`,
   }
 };
 
@@ -1461,7 +1551,7 @@ function calcStats() {
 }
 
 /* ─── Render ─── */
-function render() { renderHeader(); renderStats(); renderTable(); renderMonthly(); renderForecast(); renderInsights(); renderReadings(); }
+function render() { renderHeader(); renderStats(); renderTable(); renderMonthly(); renderForecast(); renderInsights(); renderReadings(); renderAutosave(); }
 
 function renderHeader() {
   const locale = T('locale');
@@ -1648,7 +1738,10 @@ function deleteAllTrips() {
 }
 function clearAll() {
   if (!confirm(T('confirmClearAll'))) return;
-  localStorage.removeItem(STORAGE_KEY); loadSettings(); render(); showToast(T('toastCleared'), 'info');
+  const hadFile = !!asHandle;
+  if (hadFile) disconnectAutosave(true);   // never overwrite the data file with an empty dataset
+  localStorage.removeItem(STORAGE_KEY); loadSettings(); render();
+  showToast(hadFile ? T('asToastClearKept') : T('toastCleared'), 'info');
 }
 
 /* ─── File handling ─── */
@@ -2159,6 +2252,8 @@ function exportJson() {
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a'); a.href = url; a.download = 'km_tracker_backup.json'; a.click();
   URL.revokeObjectURL(url);
+  markBackup();
+  renderAutosave();
 }
 function handleJsonFile(file) {
   if (!file) return;
@@ -2343,6 +2438,248 @@ function dismissUpdate() {
   banner.classList.remove('visible');
 }
 
+/* ─── Autosave to file + backup reminder ───
+   Data lives in localStorage, which is wiped when browser data is cleared.
+   With the File System Access API (Edge/Chrome) every save() is also written
+   to a JSON file the user picks once (e.g. in OneDrive). The file handle is
+   kept in IndexedDB; after a browser restart the browser may ask permission
+   again, which needs one click ("Resume"). Same JSON format as exportJson(). */
+const BACKUP_META_KEY = 'km_backup_meta';           // { lastBackup: ms, snoozeUntil: ms }
+const AS_DB = 'km_tracker_fs', AS_STORE = 'handles', AS_KEY = 'datafile';
+const AS_SUPPORTED = typeof window.showSaveFilePicker === 'function' && typeof indexedDB !== 'undefined';
+const BACKUP_MAX_AGE_DAYS = 14;
+const AS_FILE_TYPES = [{ description: 'KM Tracker data', accept: { 'application/json': ['.json'] } }];
+
+let asHandle = null;            // FileSystemFileHandle
+let asState  = AS_SUPPORTED ? 'off' : 'unsupported';   // off | connected | paused | error | unsupported
+let asError  = '';
+let asLastWrite = null;
+let asTimer  = null;
+let backupBannerHidden = false;
+
+function getBackupMeta() { try { return JSON.parse(localStorage.getItem(BACKUP_META_KEY)) || {}; } catch { return {}; } }
+function setBackupMeta(m) { localStorage.setItem(BACKUP_META_KEY, JSON.stringify({ ...getBackupMeta(), ...m })); }
+function markBackup() { setBackupMeta({ lastBackup: Date.now() }); }
+
+function hasData(d) {
+  if (!d) return false;
+  const st = d.settings || {};
+  return (Array.isArray(d.trips) && d.trips.length > 0) || (Array.isArray(d.readings) && d.readings.length > 0) || !!(st.leaseStart || st.leaseEnd || st.totalKm);
+}
+
+function idbRun(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(AS_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(AS_STORE);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result, tx = db.transaction(AS_STORE, mode), r = fn(tx.objectStore(AS_STORE));
+      tx.oncomplete = () => { db.close(); resolve(r ? r.result : undefined); };
+      tx.onerror    = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+const idbGetHandle = () => idbRun('readonly',  s => s.get(AS_KEY));
+const idbSetHandle = h  => idbRun('readwrite', s => s.put(h, AS_KEY));
+const idbDelHandle = () => idbRun('readwrite', s => s.delete(AS_KEY));
+
+async function readDataFile(handle) {
+  const text = await (await handle.getFile()).text();
+  if (!text.trim()) return null;
+  const data = JSON.parse(text);
+  if (!data || !data.settings || !Array.isArray(data.trips)) throw new Error(T('asToastBadFile'));
+  if (!Array.isArray(data.readings)) data.readings = [];
+  return data;
+}
+
+async function writeDataFile() {
+  if (!asHandle) return;
+  const w = await asHandle.createWritable();
+  await w.write(JSON.stringify({ ...load(), app: 'km-tracker', version: APP_VERSION }, null, 2));
+  await w.close();
+  asLastWrite = new Date();
+  markBackup();
+}
+
+function scheduleAutosave() {
+  if (asState !== 'connected') return;
+  clearTimeout(asTimer);
+  asTimer = setTimeout(async () => {
+    try { await writeDataFile(); }
+    catch (e) {
+      asState = e && e.name === 'NotAllowedError' ? 'paused' : 'error';
+      asError = (e && e.message) || String(e);
+      showToast(T('asToastFail', asError), 'error');
+    }
+    renderAutosave();
+  }, 400);
+}
+
+/* Reconcile browser data and file. The newer one wins, except: an empty side never overwrites a
+   filled one, a browser copy with fewer trips/readings than the file needs confirmation, and an
+   explicitly opened file (preferFile) is loaded. */
+async function syncWithFile(preferFile) {
+  const fileData = await readDataFile(asHandle);
+  const local = load();
+  const count = d => ((d && d.trips) || []).length + ((d && d.readings) || []).length;
+  let fileWins = hasData(fileData) && (preferFile || !hasData(local) || (fileData.updatedAt || 0) > (local.updatedAt || 0));
+  if (hasData(fileData) && !fileWins && count(local) < count(fileData)) {
+    fileWins = confirm(T('asConfirmLoad', (local.trips || []).length, fileData.trips.length));
+  }
+  if (fileWins) {
+    const { app, version, ...clean } = fileData;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+    loadSettings();
+    asState = 'connected'; asError = '';
+    markBackup();
+    render();
+    showToast(T('asToastLoaded', clean.trips.length), 'success');
+  } else {
+    if (hasData(local)) await writeDataFile();
+    asState = 'connected'; asError = '';
+    renderAutosave();
+  }
+}
+
+async function initAutosave() {
+  if (navigator.storage && navigator.storage.persisted) {
+    navigator.storage.persisted().then(p => { if (!p && navigator.storage.persist) navigator.storage.persist(); }).catch(() => {});
+  }
+  if (!AS_SUPPORTED) { renderAutosave(); return; }
+  try { asHandle = (await idbGetHandle()) || null; } catch { asHandle = null; }
+  if (!asHandle) { asState = 'off'; renderAutosave(); return; }
+  try {
+    const perm = await asHandle.queryPermission({ mode: 'readwrite' });
+    if (perm === 'granted') await syncWithFile();
+    else { asState = 'paused'; renderAutosave(); }
+  } catch (e) {
+    asState = 'error'; asError = (e && e.message) || String(e); renderAutosave();
+  }
+}
+
+async function setupAutosave() {
+  try {
+    const h = await window.showSaveFilePicker({ suggestedName: 'km_tracker_data.json', types: AS_FILE_TYPES });
+    asHandle = h;
+    await idbSetHandle(h);
+    await writeDataFile();
+    asState = 'connected'; asError = '';
+    renderAutosave();
+    showToast(T('asToastOn', h.name), 'success');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    asState = asHandle ? 'error' : 'off'; asError = (e && e.message) || String(e);
+    renderAutosave(); showToast(T('asToastFail', asError), 'error');
+  }
+}
+
+async function openDataFile() {
+  try {
+    const [h] = await window.showOpenFilePicker({ types: AS_FILE_TYPES, multiple: false });
+    await readDataFile(h);                      // validate before linking
+    asHandle = h;
+    await idbSetHandle(h);
+    const perm = await h.requestPermission({ mode: 'readwrite' }).catch(() => 'prompt');
+    if (perm === 'granted') await syncWithFile(true);
+    else { asState = 'paused'; renderAutosave(); }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    showToast(e instanceof SyntaxError ? T('asToastBadFile') : T('asToastFail', (e && e.message) || String(e)), 'error');
+  }
+}
+
+async function resumeAutosave() {
+  if (!asHandle) return;
+  try {
+    const perm = await asHandle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') return;
+    await syncWithFile();
+  } catch (e) {
+    asState = 'error'; asError = (e && e.message) || String(e);
+    renderAutosave(); showToast(T('asToastFail', asError), 'error');
+  }
+}
+
+function disconnectAutosave(silent) {
+  clearTimeout(asTimer);
+  asHandle = null; asState = AS_SUPPORTED ? 'off' : 'unsupported'; asError = ''; asLastWrite = null;
+  idbDelHandle().catch(() => {});
+  renderAutosave();
+  if (!silent) showToast(T('asToastOff'), 'info');
+}
+
+function backupAgeLabel() {
+  const { lastBackup } = getBackupMeta();
+  if (!lastBackup) return T('asNever');
+  const days = Math.floor((Date.now() - lastBackup) / 86400000);
+  return days <= 0 ? T('asToday') : T('asDaysAgo', days);
+}
+
+function renderAutosave() {
+  const dot = document.getElementById('asDot'), status = document.getElementById('asStatus'), actions = document.getElementById('asActions');
+  if (!dot) return;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const name = asHandle ? esc(asHandle.name) : '';
+  const btn = (label, fn, cls = 'btn-ghost') => `<button class="btn ${cls} btn-sm" onclick="${fn}">${label}</button>`;
+  let dotCls = 'amber', html = '', btns = '';
+  if (asState === 'connected') {
+    dotCls = 'green';
+    html = T('asConnected', name, asLastWrite ? asLastWrite.toLocaleTimeString(T('locale'), { hour: '2-digit', minute: '2-digit' }) : '');
+    btns = btn(T('asBtnDisconnect'), 'disconnectAutosave()');
+  } else if (asState === 'paused') {
+    html = T('asPaused', name);
+    btns = btn(T('asBtnResume'), 'resumeAutosave()', 'btn-primary') + btn(T('asBtnDisconnect'), 'disconnectAutosave()');
+  } else if (asState === 'error') {
+    dotCls = 'red';
+    html = T('asError', esc(asError));
+    btns = btn(T('asBtnSetup'), 'setupAutosave()', 'btn-primary') + btn(T('asBtnDisconnect'), 'disconnectAutosave()');
+  } else if (asState === 'off') {
+    html = T('asOff', backupAgeLabel());
+    btns = btn(T('asBtnSetup'), 'setupAutosave()', 'btn-primary') + btn(T('asBtnOpen'), 'openDataFile()');
+  } else {
+    html = T('asUnsupported', backupAgeLabel());
+    btns = btn(T('asBtnDownload'), 'exportJson()', 'btn-primary');
+  }
+  dot.className = 'as-dot ' + dotCls;
+  status.innerHTML = html;
+  actions.innerHTML = btns;
+  renderBackupBanner();
+}
+
+function renderBackupBanner() {
+  const banner = document.getElementById('backupBanner');
+  if (!banner) return;
+  const meta = getBackupMeta(), now = Date.now(), local = load();
+  const fileName = asHandle ? asHandle.name : '';
+  let v = null;   // { title, sub, btn, fn, warn }
+  if (asState === 'paused') {
+    v = { title: T('bbPausedTitle'), sub: T('bbPausedSub', fileName), btn: T('asBtnResume'), fn: resumeAutosave };
+  } else if (asState !== 'connected' && !hasData(local)) {
+    v = { title: T('bbEmptyTitle'), sub: T('bbEmptySub'), warn: true,
+          btn: AS_SUPPORTED ? T('asBtnOpen') : '⇧ JSON',
+          fn: AS_SUPPORTED ? openDataFile : () => document.getElementById('jsonFileInput').click() };
+  } else if (asState !== 'connected' && !(meta.snoozeUntil > now)) {
+    const stale = !meta.lastBackup || ((local.updatedAt || now) > meta.lastBackup && now - meta.lastBackup > BACKUP_MAX_AGE_DAYS * 86400000);
+    if (stale) v = AS_SUPPORTED
+      ? { title: T('bbNoBackupTitle'), sub: T('bbNoBackupSub', backupAgeLabel()), btn: T('asBtnSetup'), fn: setupAutosave, warn: true }
+      : { title: T('bbNoBackupTitle'), sub: T('bbNoBackupSubDl', backupAgeLabel()), btn: T('asBtnDownload'), fn: exportJson, warn: true };
+  }
+  if (!v || backupBannerHidden) { banner.classList.remove('visible'); return; }
+  document.getElementById('backupBannerTitle').textContent = v.title;
+  document.getElementById('backupBannerSub').textContent   = v.sub;
+  const b = document.getElementById('backupBannerBtn');
+  b.textContent = v.btn;
+  b.onclick = v.fn;
+  banner.classList.toggle('warn', !!v.warn);
+  banner.classList.add('visible');
+}
+
+function dismissBackupBanner() {
+  backupBannerHidden = true;                                       // hide for this session
+  if (asState === 'off' || asState === 'unsupported') setBackupMeta({ snoozeUntil: Date.now() + 3 * 86400000 });
+  document.getElementById('backupBanner').classList.remove('visible');
+}
+
 /* ─── Init ─── */
 document.getElementById('versionBadge').textContent = 'v' + APP_VERSION;
 
@@ -2364,6 +2701,7 @@ render();
 setInterval(renderHeader, 60000);
 checkReadingReminder();
 checkForUpdate();
+initAutosave();
 </script>
 </body>
 </html>
