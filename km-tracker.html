@@ -3,1013 +3,488 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kilometer Registratie</title>
+<meta name="color-scheme" content="light dark">
+<title>KM Tracker</title>
 <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
+  /* ═══ Tokens: Dutch road signage ═══ */
   :root {
-    --bg:       #0c0f1a;
-    --bg-card:  rgba(255,255,255,.06);
-    --bg-card-solid: #161b2e;
-    --glass:    rgba(255,255,255,.08);
-    --glass-border: rgba(255,255,255,.1);
-    --text:     #e2e8f0;
-    --text-dim: #64748b;
-    --text-bright: #f8fafc;
-    --accent:   #3b82f6;
-    --accent-glow: rgba(59,130,246,.25);
-    --green:    #22c55e;
-    --green-dim:rgba(34,197,94,.15);
-    --red:      #ef4444;
-    --red-dim:  rgba(239,68,68,.15);
-    --amber:    #f59e0b;
-    --amber-dim:rgba(245,158,11,.15);
-    --road:     #1a1f35;
-    --road-line:#f59e0b;
-    --radius:   14px;
-    --shadow:   0 2px 12px rgba(0,0,0,.3);
+    --page:      #EEF1F4;   /* mist */
+    --panel:     #FFFFFF;
+    --ink:       #232830;   /* asphalt */
+    --ink-2:     #55606D;
+    --ink-3:     #77818D;
+    --rule:      #D9DEE4;
+    --rule-soft: #E9ECF0;
+    --sign:      #14498A;   /* motorway sign blue */
+    --sign-ink:  #FFFFFF;
+    --sign-dim:  #C3D4EA;
+    --plate:     #F2C200;   /* licence-plate yellow */
+    --plate-ink: #1B1B1B;
+    --over:      #B42318;
+    --over-tint: #FBEAE7;
+    --under:     #1D7044;
+    --under-tint:#E3F1E8;
+    --asphalt:   #3B414A;
+    --lane:      #F4F5F6;
+    --chart:     #1F5FA8;
+    --chart-proj:#A9C2E2;
+    --tip-bg:    #232830;
+    --tip-ink:   #FFFFFF;
+    --r-sign: 16px; --r-panel: 12px; --r-ctl: 8px;
+    --font:   'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-c: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page:#14181D; --panel:#1C2128; --ink:#E6E9ED; --ink-2:#AAB3BE; --ink-3:#86909C;
+      --rule:#30373F; --rule-soft:#262C34;
+      --sign:#17508F; --sign-dim:#BCD0EA;
+      --over:#F2786A; --over-tint:#3A201D; --under:#5CC48A; --under-tint:#16301F;
+      --asphalt:#2B3037; --lane:#D9DDE2;
+      --chart:#6BA4EA; --chart-proj:#35567E;
+      --tip-bg:#E6E9ED; --tip-ink:#14181D;
+    }
   }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font); font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--page); min-height: 100vh; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--plate); outline-offset: 2px; border-radius: 4px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  strong { font-weight: 600; }
+  .num { font-variant-numeric: tabular-nums; }
+  .nw { white-space: nowrap; }
 
-  body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.5;
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* ═══════════════════════════════════════════════
-     ROAD SCENE HEADER
-     ═══════════════════════════════════════════════ */
-  .scene {
-    position: relative;
-    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
-    overflow: hidden;
-    padding: 0;
-  }
-  .scene::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,.7), transparent),
-      radial-gradient(1px 1px at 25% 45%, rgba(255,255,255,.5), transparent),
-      radial-gradient(1.5px 1.5px at 50% 15%, rgba(255,255,255,.8), transparent),
-      radial-gradient(1px 1px at 70% 35%, rgba(255,255,255,.4), transparent),
-      radial-gradient(1px 1px at 85% 10%, rgba(255,255,255,.6), transparent),
-      radial-gradient(1.5px 1.5px at 40% 60%, rgba(255,255,255,.5), transparent),
-      radial-gradient(1px 1px at 90% 55%, rgba(255,255,255,.4), transparent),
-      radial-gradient(1px 1px at 15% 70%, rgba(255,255,255,.3), transparent),
-      radial-gradient(1px 1px at 60% 25%, rgba(255,255,255,.6), transparent),
-      radial-gradient(1px 1px at 35% 8%, rgba(255,255,255,.5), transparent);
-    z-index: 0;
-  }
-
-  .header-content {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 28px 36px 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-  }
-  .header-content h1 {
-    font-size: 26px;
-    font-weight: 900;
-    letter-spacing: -.5px;
-    color: var(--text-bright);
-  }
-  .header-content h1 .highlight { color: var(--road-line); }
-  .header-content .subtitle { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
-
-  .header-right {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 10px;
-  }
-  .header-date { font-size: 13px; color: var(--text-dim); }
-  .header-actions { display: flex; align-items: center; gap: 8px; }
-  .version-badge {
-    font-size: 11px;
-    color: var(--text-dim);
-    background: rgba(255,255,255,.05);
-    border: 1px solid rgba(255,255,255,.08);
-    border-radius: 20px;
-    padding: 3px 9px;
-    letter-spacing: .3px;
-  }
-  .btn-check-update {
-    background: none;
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 20px;
-    padding: 3px 9px;
-    font-size: 11px;
-    color: var(--text-dim);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    transition: color .15s, border-color .15s;
-  }
-  .btn-check-update:hover { color: var(--accent); border-color: var(--accent); }
-  .btn-check-update svg { transition: transform .5s; }
-  .btn-check-update.spinning svg { animation: spin .7s linear infinite; }
+  /* ═══ Top bar ═══ */
+  .topbar { max-width: 1080px; margin: 0 auto; padding: 20px 24px 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .shield { width: 40px; height: 40px; border-radius: 9px; background: var(--sign); color: var(--sign-ink); display: grid; place-items: center; font-family: var(--font-c); font-weight: 700; font-size: 17px; box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 4px var(--sign-ink); }
+  .brand-name { font-family: var(--font-c); font-weight: 700; font-size: 22px; line-height: 1.1; }
+  .brand-sub { font-size: 14px; color: var(--ink-2); }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); font-size: 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+  .chip:hover { color: var(--ink); border-color: var(--ink-3); }
+  .chip svg { width: 13px; height: 13px; }
+  .chip.spinning svg { animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* Language switch */
-  .lang-switch {
-    background: rgba(255,255,255,.07);
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 20px;
-    padding: 4px 12px;
-    font-size: 12px;
-    font-weight: 700;
-    font-family: inherit;
-    color: var(--text-dim);
-    cursor: pointer;
-    transition: all .15s;
-    letter-spacing: .5px;
-  }
-  .lang-switch:hover { background: rgba(255,255,255,.12); color: var(--text-bright); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 4px 24px 64px; display: grid; gap: 20px; }
 
-  /* Info button */
-  .info-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: rgba(255,255,255,.07);
-    border: 1px solid rgba(255,255,255,.12);
-    color: var(--text-dim);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all .15s;
-    flex-shrink: 0;
-  }
-  .info-btn:hover { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
-  .info-btn svg { width: 15px; height: 15px; }
+  /* ═══ Notices ═══ */
+  .notice { display: none; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--r-panel); background: var(--panel); border: 1px solid var(--rule); }
+  .notice.visible { display: flex; }
+  .notice-mark { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; display: grid; place-items: center; background: var(--sign); color: #fff; }
+  .notice-mark svg { width: 16px; height: 16px; }
+  .notice-text { flex: 1; min-width: 0; font-size: 15px; }
+  .notice-text strong { display: block; font-weight: 600; }
+  .notice-text span { color: var(--ink-2); font-size: 14px; }
+  .notice-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
+  .notice.warn, .notice.remind { background: #FFF6D1; border-color: #E9C94A; color: #1B1B1B; }
+  .notice.warn .notice-text span, .notice.remind .notice-text span { color: #4A4536; }
+  .notice.warn .notice-mark, .notice.remind .notice-mark { background: var(--plate); color: var(--plate-ink); }
+  .icon-x { width: 32px; height: 32px; border-radius: var(--r-ctl); border: 0; background: transparent; color: inherit; opacity: .65; cursor: pointer; font-size: 18px; line-height: 1; }
+  .icon-x:hover { opacity: 1; background: rgba(0,0,0,.06); }
 
-  /* ── Road surface ── */
-  .road {
-    position: relative;
-    z-index: 1;
-    background: #2d3348;
-    height: 80px;
-    border-top: 2px solid #3f4560;
-    border-bottom: 3px solid var(--road-line);
-    overflow: hidden;
-  }
-  .road::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 200%;
-    height: 3px;
-    margin-top: -1.5px;
-    background: repeating-linear-gradient(90deg, var(--road-line) 0 40px, transparent 40px 80px);
-    opacity: .5;
-    animation: roadScroll 3s linear infinite;
-  }
-  .road::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    background: rgba(255,255,255,.06);
-  }
-  @keyframes roadScroll {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-80px); }
-  }
+  /* ═══ Buttons ═══ */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border-radius: var(--r-ctl); border: 1px solid transparent; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; }
+  .btn-sm { height: 34px; padding: 0 12px; font-size: 14px; }
+  .btn-primary { background: var(--sign); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.12); }
+  .btn-ghost { background: var(--panel); color: var(--ink); border-color: var(--rule); }
+  .btn-ghost:hover { border-color: var(--ink-3); }
+  .btn-danger { background: transparent; color: var(--over); border-color: transparent; padding: 0 4px; }
+  .btn-danger:hover { text-decoration: underline; }
+  .btn-sign { background: var(--plate); color: var(--plate-ink); margin-top: 20px; }
+  .btn-sign:hover { filter: brightness(1.06); }
+  .btn-link { background: none; border: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 600; padding: 0; }
 
-  /* ── SVG Cars ── */
-  .car-svg {
-    position: absolute;
-    z-index: 2;
-    filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
-  }
-  .car-svg.lane-top    { top: 6px;  }
-  .car-svg.lane-bottom { top: 44px; }
-  .car-svg { animation-timing-function: linear; animation-iteration-count: infinite; }
-  .car-svg.right { animation-name: driveRight; }
-  .car-svg.left  { animation-name: driveLeft; transform: scaleX(-1); }
-  .car-1 { animation-duration: 9s;  animation-delay:  0s;  }
-  .car-2 { animation-duration: 13s; animation-delay: -3s;  }
-  .car-3 { animation-duration: 11s; animation-delay: -6s;  }
-  .car-4 { animation-duration: 15s; animation-delay: -9s;  }
+  /* ═══ The sign (hero) ═══ */
+  .sign { background: var(--sign); color: var(--sign-ink); border-radius: var(--r-sign); padding: 6px; }
+  .sign-inner { border: 3px solid var(--sign-ink); border-radius: 11px; padding: 26px 30px 24px; }
+  .plate { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 9px; border-radius: 6px; font-weight: 600; font-size: 15px; }
+  .plate svg { width: 16px; height: 16px; }
+  .plate-over { background: #FFFFFF; color: #A31F15; }
+  .plate-under { background: #FFFFFF; color: #17603A; }
+  .plate-neutral { background: var(--plate); color: var(--plate-ink); }
+  .sign-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-top: 14px; font-weight: 600; }
+  .sign-num { font-family: var(--font-c); font-weight: 700; font-size: 72px; line-height: .95; letter-spacing: -.01em; }
+  .sign-num small { font-size: 36px; font-weight: 600; margin-left: 6px; }
+  .sign-what { font-size: 24px; line-height: 1.25; font-weight: 500; color: var(--sign-dim); max-width: 22ch; }
+  .sign-title { font-family: var(--font-c); font-weight: 700; font-size: 40px; line-height: 1.1; margin-top: 14px; }
+  .sign-lede { font-size: 18px; color: var(--sign-dim); max-width: 60ch; margin-top: 8px; }
+  .sign-rows { margin-top: 22px; border-top: 2px solid rgba(255,255,255,.75); padding-top: 6px; }
+  .sign-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; }
+  .sign-row dt { font-size: 18px; font-weight: 500; }
+  .sign-row dd { font-family: var(--font-c); font-weight: 700; font-size: 28px; line-height: 1.1; white-space: nowrap; }
+  .sign-row dd small { font-size: 18px; font-weight: 600; margin-left: 3px; }
+  .sign-foot { margin-top: 12px; font-size: 15px; color: var(--sign-dim); }
+  .sign-foot .btn-link { color: #fff; margin-left: 4px; }
 
-  @keyframes driveRight {
-    from { left: -120px; }
-    to   { left: calc(100% + 120px); }
-  }
-  @keyframes driveLeft {
-    from { left: calc(100% + 120px); }
-    to   { left: -120px; }
-  }
+  /* ═══ Road (lease timeline) ═══ */
+  .road { margin-top: 18px; }
+  .road svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .road-label { font-size: 13px; fill: var(--ink-2); font-family: var(--font); }
+  .road-label.strong { fill: var(--ink); font-weight: 600; }
+  .road-car { transition: transform 1.3s cubic-bezier(.2,.75,.2,1); }
+  .road-caption { margin-top: 6px; font-size: 15px; color: var(--ink-2); max-width: 75ch; }
+  @media (prefers-reduced-motion: reduce) { .road-car { transition: none; } .chip.spinning svg { animation: none; } }
 
-  /* ═══════════════════════════════════════════════
-     LAYOUT
-     ═══════════════════════════════════════════════ */
-  .container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 32px 28px 80px;
-  }
+  /* ═══ Panels ═══ */
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-panel); padding: 22px 24px; }
+  .panel h2 { font-family: var(--font-c); font-weight: 700; font-size: 24px; line-height: 1.2; }
+  .panel h3 { font-weight: 600; font-size: 17px; margin: 28px 0 10px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel-sub { color: var(--ink-2); font-size: 15px; margin-top: 2px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 
-  .section-label {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.2px;
-    color: var(--text-dim);
-    margin: 36px 0 14px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .section-label::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: linear-gradient(90deg, rgba(255,255,255,.1), transparent);
-  }
+  /* Ledger: label left, figure right */
+  .ledger { margin-top: 10px; }
+  .ledger .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--rule-soft); }
+  .ledger .row:last-child { border-bottom: 0; }
+  .ledger dt { color: var(--ink-2); font-size: 15px; }
+  .ledger dd { text-align: right; }
+  .ledger .v { font-family: var(--font-c); font-weight: 600; font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ledger .n { display: block; font-size: 13px; color: var(--ink-3); }
+  .ledger .is-over .v { color: var(--over); }
+  .ledger .is-under .v { color: var(--under); }
+  .ledger-empty { color: var(--ink-2); font-size: 15px; padding: 10px 0; }
+  .status-ic { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; }
 
-  /* ═══════════════════════════════════════════════
-     HERO CARD
-     ═══════════════════════════════════════════════ */
-  .hero {
-    border-radius: 18px;
-    padding: 32px 36px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 28px;
-    margin-bottom: 20px;
-    position: relative;
-    overflow: hidden;
-    transition: all .4s;
-  }
-  .hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 18px;
-    border: 1px solid rgba(255,255,255,.1);
-    pointer-events: none;
-  }
-  .hero.ok   { background: linear-gradient(135deg, #065f46 0%, #047857 50%, #059669 100%); box-shadow: 0 4px 30px rgba(5,150,105,.3), inset 0 1px 0 rgba(255,255,255,.1); }
-  .hero.over { background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 50%, #dc2626 100%); box-shadow: 0 4px 30px rgba(220,38,38,.3),  inset 0 1px 0 rgba(255,255,255,.1); }
-  .hero.idle { background: var(--bg-card); border: 2px dashed rgba(255,255,255,.12); }
-  .hero.idle::before { display: none; }
+  .actions-list { list-style: none; margin-top: 16px; display: grid; gap: 10px; }
+  .actions-list li { font-size: 15px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--page); }
+  .actions-list li.key { background: var(--over-tint); }
+  .actions-list li.good { background: var(--under-tint); }
 
-  .hero-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; opacity: .7; margin-bottom: 6px; }
-  .hero-number  { font-size: 64px; font-weight: 900; line-height: 1; letter-spacing: -3px; text-shadow: 0 2px 12px rgba(0,0,0,.3); }
-  .hero-number .unit { font-size: 24px; font-weight: 600; letter-spacing: 0; margin-left: 4px; opacity: .7; }
-  .hero-desc    { font-size: 15px; font-weight: 600; margin-top: 8px; opacity: .85; }
-  .hero-icon    { width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,.12); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .hero-icon svg { width: 44px; height: 44px; }
+  /* ═══ Segmented control ═══ */
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r-ctl); padding: 3px; gap: 2px; background: var(--page); }
+  .seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; font-size: 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .head-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-  /* ═══════════════════════════════════════════════
-     GLASS STAT CARDS
-     ═══════════════════════════════════════════════ */
-  .stats-row { display: grid; gap: 14px; margin-bottom: 14px; }
-  .stats-row.four  { grid-template-columns: repeat(4, 1fr); }
-  .stats-row.three { grid-template-columns: repeat(3, 1fr); }
-  @media (max-width: 950px) { .stats-row.four  { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 700px) { .stats-row.three { grid-template-columns: 1fr; } }
-  @media (max-width: 500px) { .stats-row.four  { grid-template-columns: 1fr; } }
+  /* ═══ Charts ═══ */
+  .chart-box { position: relative; }
+  .chart-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .ch-grid { stroke: var(--rule-soft); stroke-width: 1; }
+  .ch-axis { stroke: var(--rule); stroke-width: 1; }
+  .ch-tick { font-size: 12px; fill: var(--ink-3); font-variant-numeric: tabular-nums; font-family: var(--font); }
+  .ch-bar { fill: var(--chart); }
+  .ch-bar.is-proj { fill: var(--chart-proj); }
+  .ch-bar.is-hover { filter: brightness(1.18); }
+  .ch-hit { fill: transparent; cursor: default; }
+  .ch-hit:focus { outline: none; }
+  .ch-hit:focus-visible { fill: rgba(242,194,0,.18); }
+  .ch-ref { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+  .ch-label { font-size: 13px; fill: var(--ink); font-weight: 600; font-family: var(--font); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+  .ch-label.dim { fill: var(--ink-2); font-weight: 500; }
+  .ch-line { stroke: var(--chart); stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .ch-line.is-proj { stroke-dasharray: 2 5; }
+  .ch-area { fill: var(--chart); opacity: .1; }
+  .ch-dot { fill: var(--chart); stroke: var(--panel); stroke-width: 2; }
+  .ch-cross { stroke: var(--ink-3); stroke-width: 1; }
+  .ch-empty { font-size: 15px; fill: var(--ink-2); }
+  .tooltip { position: absolute; pointer-events: none; background: var(--tip-bg); color: var(--tip-ink); border-radius: 8px; padding: 9px 12px; font-size: 13px; line-height: 1.4; min-width: 150px; transform: translate(-50%, calc(-100% - 10px)); opacity: 0; transition: opacity .12s; z-index: 5; white-space: nowrap; }
+  .tooltip.show { opacity: 1; }
+  .tooltip .tt-title { font-weight: 600; margin-bottom: 4px; }
+  .tooltip .tt-row { display: flex; align-items: center; gap: 8px; }
+  .tooltip .tt-row b { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .tooltip .tt-key { width: 12px; height: 0; border-top: 2px solid currentColor; flex-shrink: 0; }
+  .tooltip .tt-note { opacity: .7; margin-top: 3px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .key-rect { width: 12px; height: 12px; border-radius: 3px; background: var(--chart); }
+  .key-rect.proj { background: var(--chart-proj); }
+  .key-line { width: 18px; border-top: 2px solid var(--chart); }
+  .key-line.proj { border-top-style: dotted; }
+  .key-line.ref { border-top: 1.5px dashed var(--ink-2); }
 
-  .stat {
-    background: var(--bg-card);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
-    padding: 18px 20px;
-    position: relative;
-    overflow: hidden;
-    transition: border-color .2s, transform .2s;
-  }
-  .stat:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.18); }
-  .stat .indicator { position: absolute; top: 0; left: 0; width: 3px; height: 100%; border-radius: 0 3px 3px 0; }
-  .stat .indicator.blue   { background: var(--accent); }
-  .stat .indicator.green  { background: var(--green); }
-  .stat .indicator.red    { background: var(--red); }
-  .stat .indicator.amber  { background: var(--amber); }
-  .stat .indicator.yellow { background: var(--road-line); }
+  /* Month table (table view of the charts) */
+  .table-scroll { overflow-x: auto; margin-top: 14px; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.data th { text-align: right; font-weight: 600; color: var(--ink-2); padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  table.data th:first-child, table.data td:first-child { text-align: left; }
+  table.data td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--rule-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.data td.over { color: var(--over); font-weight: 600; }
+  table.data td.under { color: var(--under); }
+  table.data td.src { color: var(--ink-3); }
+  table.data tfoot td { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--rule); }
 
-  .stat-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); margin-bottom: 6px; }
-  .stat-val  { font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--text-bright); }
-  .stat-val.green { color: var(--green); }
-  .stat-val.red   { color: var(--red); }
-  .stat-val.amber { color: var(--amber); }
-  .stat-sub  { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+  /* ═══ Trips ═══ */
+  .dropzone { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 2px dashed var(--rule); border-radius: var(--r-panel); padding: 16px 18px; background: var(--page); }
+  .dropzone.drag-over { border-color: var(--sign); background: rgba(20,73,138,.06); }
+  .dropzone p { flex: 1; min-width: 220px; font-size: 15px; }
+  .dropzone small { display: block; color: var(--ink-2); font-size: 14px; }
+  .dropzone input[type=file] { display: none; }
+  .upload-msg { display: none; margin-top: 10px; font-size: 14px; padding: 9px 12px; border-radius: var(--r-ctl); }
+  .upload-msg.success { background: var(--under-tint); color: var(--under); }
+  .upload-msg.error { background: var(--over-tint); color: var(--over); }
+  .months { margin-top: 18px; border-top: 1px solid var(--rule); }
+  .month { border-bottom: 1px solid var(--rule); }
+  .month summary { list-style: none; display: grid; grid-template-columns: 18px 1fr auto auto; gap: 12px; align-items: baseline; padding: 12px 4px; cursor: pointer; }
+  .month summary::-webkit-details-marker { display: none; }
+  .month summary::before { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(-45deg); align-self: center; justify-self: center; transition: transform .15s; }
+  .month[open] summary::before { transform: rotate(45deg); }
+  .month .m-name { font-weight: 600; }
+  .month .m-count { color: var(--ink-2); font-size: 14px; }
+  .month .m-km { font-family: var(--font-c); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; min-width: 90px; text-align: right; }
+  .trip-list { list-style: none; padding: 0 0 10px 34px; }
+  .trip-list li { display: grid; grid-template-columns: 1fr auto 36px; gap: 12px; align-items: center; padding: 5px 0; font-size: 15px; }
+  .trip-list .t-date { color: var(--ink-2); }
+  .trip-list .t-km { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; min-width: 90px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: var(--r-ctl); border: 0; background: transparent; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover { color: var(--over); background: var(--over-tint); }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .empty { color: var(--ink-2); font-size: 15px; padding: 16px 4px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-  /* ── Progress ── */
-  .progress-card { background: var(--bg-card); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 18px 22px; margin-bottom: 0; }
-  .progress-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--text-dim); margin-bottom: 8px; }
-  .progress-track { height: 8px; background: rgba(255,255,255,.06); border-radius: 99px; overflow: hidden; }
-  .progress-bar   { height: 100%; border-radius: 99px; transition: width .5s cubic-bezier(.4,0,.2,1); background: var(--green); }
-  .progress-bar.warning { background: var(--amber); }
-  .progress-bar.danger  { background: var(--red); }
-
-  /* ═══════════════════════════════════════════════
-     GLASS CARD
-     ═══════════════════════════════════════════════ */
-  .card { background: var(--bg-card); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 22px 26px; }
-
-  /* ── Forms ── */
-  .form-row   { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
-  .form-group { display: flex; flex-direction: column; gap: 5px; }
-  .form-group label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); }
-  input[type="number"], input[type="date"] {
-    background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 8px;
-    padding: 9px 12px;
-    font-size: 14px;
-    font-family: inherit;
-    color: var(--text-bright);
-    outline: none;
-    transition: border-color .2s, box-shadow .2s;
-  }
-  input[type="number"]:focus, input[type="date"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-  input[type="number"] { width: 150px; }
-  input[type="date"]   { width: 160px; }
-  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.7); cursor: pointer; }
-
-  /* ── Buttons ── */
-  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; border: none; transition: all .15s; white-space: nowrap; }
-  .btn:active { transform: scale(.97); }
-  .btn-ghost { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid rgba(255,255,255,.1); }
-  .btn-ghost:hover { background: rgba(255,255,255,.1); }
-  .btn-danger-outline { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
-  .btn-danger-outline:hover { background: rgba(239,68,68,.25); }
-  .btn-sm { padding: 6px 12px; font-size: 12px; }
-
-  /* ── Upload ── */
-  .upload-zone { border: 2px dashed rgba(255,255,255,.12); border-radius: 12px; padding: 28px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; }
-  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-glow); }
-  .upload-zone input[type="file"] { display: none; }
-  .upload-zone .icon { font-size: 32px; margin-bottom: 8px; opacity: .6; }
-  .upload-zone p     { font-size: 13px; color: var(--text-dim); }
-  .upload-zone small { font-size: 11px; color: rgba(255,255,255,.25); }
-
-  .upload-msg { margin-top: 12px; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; }
-  .upload-msg.success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,.25); }
-  .upload-msg.warn    { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,.25); }
-  .upload-msg.error   { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(239,68,68,.25); }
-
-  /* ── Table ── */
-  .table-card { padding: 0; overflow: hidden; }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  thead th { text-align: left; padding: 12px 16px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.02); }
-  tbody tr { border-bottom: 1px solid rgba(255,255,255,.04); transition: background .1s; }
-  tbody tr:hover { background: rgba(255,255,255,.03); }
-  tbody td { padding: 11px 16px; font-size: 13px; color: var(--text-dim); }
-  tbody td.km { font-weight: 700; color: var(--text-bright); font-variant-numeric: tabular-nums; }
-  .empty-row { text-align: center; padding: 40px; color: rgba(255,255,255,.2); font-size: 13px; }
-
-  /* ── Toast ── */
-  .toast { position: fixed; bottom: 28px; right: 28px; padding: 13px 22px; border-radius: 10px; font-size: 13px; font-weight: 600; font-family: inherit; box-shadow: 0 8px 30px rgba(0,0,0,.4); z-index: 9999; transition: opacity .3s, transform .3s; opacity: 0; transform: translateY(12px); pointer-events: none; backdrop-filter: blur(16px); max-width: 400px; }
-  .toast.show    { opacity: 1; transform: translateY(0); }
-  .toast.success { background: rgba(34,197,94,.9);  color: #fff; }
-  .toast.error   { background: rgba(239,68,68,.9);   color: #fff; }
-  .toast.info    { background: rgba(59,130,246,.9);  color: #fff; }
-
-  /* ═══════════════════════════════════════════════
-     INFO MODAL
-     ═══════════════════════════════════════════════ */
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.65);
-    backdrop-filter: blur(6px);
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .2s;
-  }
-  .modal-overlay.open { opacity: 1; pointer-events: all; }
-
-  .modal {
-    background: #1a2035;
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 18px;
-    padding: 32px 36px;
-    max-width: 480px;
-    width: 100%;
-    box-shadow: 0 24px 60px rgba(0,0,0,.6);
-    transform: translateY(16px) scale(.97);
-    transition: transform .2s;
-  }
-  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
-
-  .modal-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-  .modal-header-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: var(--accent-glow);
-    border: 1px solid rgba(59,130,246,.3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .modal-header-icon svg { width: 18px; height: 18px; color: var(--accent); }
-  .modal-title { font-size: 17px; font-weight: 800; color: var(--text-bright); }
-  .modal-subtitle { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
-
-  .modal-steps { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-bottom: 28px; }
-  .modal-steps li {
-    display: flex;
-    gap: 14px;
-    align-items: flex-start;
-    font-size: 13px;
-    color: var(--text);
-    line-height: 1.55;
-  }
-  .modal-steps li strong { color: var(--text-bright); }
-  .step-num {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--accent-glow);
-    border: 1px solid rgba(59,130,246,.35);
-    color: var(--accent);
-    font-size: 11px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  .modal-footer { display: flex; justify-content: flex-end; }
-  .btn-primary { background: var(--accent); color: #fff; }
-  .btn-primary:hover { background: #2563eb; }
-
-  /* ─── Monthly Chart ─── */
-  .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
-  .chart-title-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); }
-  .time-toggle { display: flex; gap: 5px; }
-  .time-btn { padding: 4px 13px; border-radius: 6px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05); color: var(--text-dim); transition: all .15s; letter-spacing: .3px; }
-  .time-btn:hover { background: rgba(255,255,255,.1); color: var(--text); }
-  .time-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .chart-wrap { position: relative; width: 100%; overflow: hidden; }
-  .chart-svg { width: 100%; display: block; overflow: visible; }
-  .chart-divider { height: 1px; background: rgba(255,255,255,.06); margin: 22px 0; }
-  text.chart-lbl { font-size: 11px; font-weight: 600; fill: rgba(255,255,255,.38); font-family: 'Inter', sans-serif; }
-  text.chart-val { font-size: 10px; font-weight: 700; fill: rgba(255,255,255,.65); font-family: 'Inter', sans-serif; }
-  text.chart-empty { font-size: 13px; fill: rgba(255,255,255,.2); font-family: 'Inter', sans-serif; }
-  text.legend-lbl { font-size: 10px; font-weight: 600; fill: rgba(255,255,255,.45); font-family: 'Inter', sans-serif; }
-
-  /* ─── Insights ─── */
-  .insight-list { display: flex; flex-direction: column; gap: 10px; }
-  .insight-item { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); font-size: 13px; line-height: 1.55; color: var(--text); }
-  .insight-icon { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
-  .insight-icon.blue  { background: var(--accent-glow); color: var(--accent); }
-  .insight-icon.green { background: var(--green-dim);   color: var(--green); }
-  .insight-icon.red   { background: var(--red-dim);     color: var(--red); }
-  .insight-icon.amber { background: var(--amber-dim);   color: var(--amber); }
-  .insight-icon svg   { width: 14px; height: 14px; }
-  .insight-text strong { color: var(--text-bright); }
-
-  /* ─── Collapsible sections ─── */
-  .section-label { cursor: pointer; user-select: none; }
-  .chevron { flex-shrink: 0; transition: transform .22s; color: rgba(255,255,255,.3); width: 15px; height: 15px; order: 99; margin-left: 8px; }
-  .section-label::after { order: 98; }
-  .section-label.collapsed .chevron { transform: rotate(-90deg); }
-  .sec-body.collapsed { display: none; }
-
-  /* ── Responsive ── */
-  @media (max-width: 768px) {
-    .header-content { flex-direction: column; gap: 8px; padding: 20px 20px 16px; }
-    .header-right   { align-items: flex-start; }
-    .container      { padding: 20px 14px 60px; }
-    .hero { padding: 24px; flex-direction: column; text-align: center; }
-    .hero-number { font-size: 48px; }
-    .hero-icon { width: 64px; height: 64px; }
-    .hero-icon svg { width: 32px; height: 32px; }
-    .modal { padding: 24px 20px; }
-  }
-
-  /* ═══════════════════════════════════════════════
-     UPDATE BANNER
-     ═══════════════════════════════════════════════ */
-  .update-banner {
-    display: none;
-    align-items: center;
-    gap: 12px;
-    background: linear-gradient(135deg, rgba(59,130,246,.18) 0%, rgba(99,102,241,.18) 100%);
-    border: 1px solid rgba(59,130,246,.4);
-    border-radius: var(--radius);
-    padding: 12px 16px;
-    margin: 12px auto;
-    max-width: 860px;
-    width: calc(100% - 32px);
-    animation: fadeInDown .35s ease;
-  }
-  .update-banner.visible { display: flex; }
-  @keyframes fadeInDown {
-    from { opacity: 0; transform: translateY(-8px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-  .update-banner-icon { font-size: 20px; flex-shrink: 0; }
-  .update-banner-text { flex: 1; min-width: 0; }
-  .update-banner-text strong { color: var(--text-bright); font-size: 14px; }
-  .update-banner-text span   { color: var(--text-dim);   font-size: 12px; margin-left: 6px; }
-  .update-banner-actions { display: flex; gap: 8px; flex-shrink: 0; }
-  .btn-update {
-    padding: 7px 14px;
-    border: none;
-    border-radius: 8px;
-    background: var(--accent);
-    color: #fff;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: opacity .15s;
-  }
-  .btn-update:hover { opacity: .85; }
-  .btn-update-dismiss {
-    padding: 7px 10px;
-    border: 1px solid var(--glass-border);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-dim);
-    font-size: 13px;
-    cursor: pointer;
-    transition: color .15s;
-  }
-  .btn-update-dismiss:hover { color: var(--text); }
-
-  /* ═══════════════════════════════════════════════
-     READINGS SECTION
-     ═══════════════════════════════════════════════ */
-  .readings-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 20px; }
-  .readings-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .readings-table thead th { padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); border-bottom: 1px solid var(--glass-border); }
-  .readings-table tbody td { padding: 10px 12px; color: var(--text-dim); border-bottom: 1px solid rgba(255,255,255,.04); }
-  .readings-table tbody td.rd-km { font-weight: 700; color: var(--text-bright); font-variant-numeric: tabular-nums; }
-  .readings-table tbody tr:last-child td { border-bottom: none; }
-  .readings-empty { text-align: center; padding: 28px; color: rgba(255,255,255,.2); font-size: 13px; }
-
-  /* ═══════════════════════════════════════════════
-     READING REMINDER BANNER
-     ═══════════════════════════════════════════════ */
-  .reading-reminder {
-    display: none;
-    align-items: center;
-    gap: 12px;
-    background: linear-gradient(135deg, rgba(245,158,11,.15) 0%, rgba(251,191,36,.12) 100%);
-    border: 1px solid rgba(245,158,11,.35);
-    border-radius: var(--radius);
-    padding: 12px 16px;
-    margin: 0 auto 8px;
-    max-width: 860px;
-    width: calc(100% - 32px);
-    animation: fadeInDown .35s ease;
-  }
-  .reading-reminder.visible { display: flex; }
-  .reading-reminder-text { flex: 1; min-width: 0; }
-  .reading-reminder-text strong { color: var(--text-bright); font-size: 14px; }
-  .reading-reminder-text span   { color: var(--text-dim);   font-size: 12px; margin-left: 6px; }
-  .reading-reminder-actions { display: flex; gap: 8px; flex-shrink: 0; }
-  .btn-reading-enter {
-    padding: 7px 14px; border: none; border-radius: 8px;
-    background: var(--amber); color: #000;
-    font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s;
-  }
-  .btn-reading-enter:hover { opacity: .85; }
-
-  /* ═══ BACKUP / AUTOSAVE ═══ */
-  .reading-reminder.backup-banner { background: linear-gradient(135deg, rgba(59,130,246,.15) 0%, rgba(99,102,241,.12) 100%); border-color: rgba(59,130,246,.4); }
-  .reading-reminder.backup-banner.warn { background: linear-gradient(135deg, rgba(239,68,68,.15) 0%, rgba(245,158,11,.12) 100%); border-color: rgba(239,68,68,.4); }
-  .backup-banner .btn-reading-enter { background: var(--accent); color: #fff; }
-  .autosave-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--glass-border); }
-  .autosave-status { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; font-size: 13px; color: var(--text-dim); }
-  .autosave-status strong { color: var(--text-bright); font-weight: 600; }
-  .as-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--text-dim); }
-  .as-dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
-  .as-dot.amber { background: var(--amber); }
-  .as-dot.red   { background: var(--red); }
+  /* ═══ Forms ═══ */
+  .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .field .hint { display: block; font-size: 13px; color: var(--ink-3); margin-top: 4px; }
+  input[type=date], input[type=number] { width: 100%; height: 42px; padding: 0 12px; border-radius: var(--r-ctl); border: 1px solid var(--rule); background: var(--panel); font-size: 16px; font-variant-numeric: tabular-nums; }
+  input[type=date]:focus-visible, input[type=number]:focus-visible { outline: 3px solid var(--plate); outline-offset: 0; border-color: var(--ink-2); }
+  .inline-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+  .inline-form .field { flex: 1; min-width: 160px; }
+  .readings { list-style: none; margin-top: 14px; border-top: 1px solid var(--rule-soft); }
+  .readings li { display: grid; grid-template-columns: 1fr auto 36px; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule-soft); font-size: 15px; }
+  .readings .r-km { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .subsection { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  .subsection h3 { margin: 0 0 4px; }
+  .autosave-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .autosave-status { display: flex; align-items: baseline; gap: 10px; flex: 1; min-width: 240px; font-size: 15px; color: var(--ink-2); }
+  .autosave-status strong { color: var(--ink); }
+  .as-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--ink-3); transform: translateY(-1px); }
+  .as-dot.green { background: var(--under); }
+  .as-dot.amber { background: var(--plate); }
+  .as-dot.red { background: var(--over); }
   .autosave-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .danger-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink-2); }
+
+  .foot { max-width: 1080px; margin: 0 auto; padding: 0 24px 40px; font-size: 13px; color: var(--ink-3); }
+
+  /* ═══ Modal ═══ */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(20,24,29,.55); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--panel); border-radius: var(--r-panel); max-width: 520px; width: 100%; padding: 26px 28px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .modal-title { font-family: var(--font-c); font-weight: 700; font-size: 26px; }
+  .modal-subtitle { color: var(--ink-2); margin-top: 2px; }
+  .modal-steps { list-style: none; margin: 18px 0 22px; display: grid; gap: 10px; counter-reset: s; }
+  .modal-steps li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; font-size: 15px; }
+  .step-num { width: 26px; height: 26px; border-radius: 6px; background: var(--sign); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .modal-footer { display: flex; justify-content: flex-end; }
+
+  /* ═══ Toast ═══ */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 12px); padding: 12px 18px; border-radius: 10px; font-size: 15px; font-weight: 500; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: min(520px, calc(100% - 32px)); background: var(--tip-bg); color: var(--tip-ink); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { background: var(--over); color: #fff; }
+
+  /* ═══ Responsive ═══ */
+  @media (max-width: 820px) {
+    .two-col { grid-template-columns: 1fr; }
+    .fields { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .topbar, .wrap, .foot { padding-left: 14px; padding-right: 14px; }
+    .sign-inner { padding: 20px 18px; }
+    .sign-num { font-size: 56px; }
+    .sign-num small { font-size: 28px; }
+    .sign-what { font-size: 19px; }
+    .sign-title { font-size: 30px; }
+    .sign-row { flex-direction: column; gap: 0; align-items: flex-start; padding: 8px 0; }
+    .sign-row dt { font-size: 16px; color: var(--sign-dim); }
+    .sign-row dd { font-size: 26px; }
+    .panel { padding: 18px 16px; }
+    .notice { flex-wrap: wrap; }
+    .notice-actions { width: 100%; justify-content: flex-end; }
+    .chip .chip-text { display: none; }
+    .month summary { grid-template-columns: 18px 1fr auto; }
+    .month .m-count { display: none; }
+    .trip-list { padding-left: 24px; }
+  }
 </style>
 </head>
 <body>
 
-<!-- ═══ ROAD SCENE HEADER ═══ -->
-<div class="scene">
-  <div class="header-content">
+<header class="topbar">
+  <div class="brand">
+    <span class="shield" aria-hidden="true">km</span>
     <div>
-      <h1 id="headerTitle">Km <span class="highlight">Registratie</span></h1>
-      <div class="subtitle" id="headerSubtitle">Zakelijke en privé kilometer administratie</div>
-    </div>
-    <div class="header-right">
-      <div class="header-date" id="headerDate"></div>
-      <div class="header-actions">
-        <span class="version-badge" id="versionBadge"></span>
-        <button class="btn-check-update" id="checkUpdateBtn" onclick="manualCheckUpdate()" title="Check for updates">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-            <path d="M3.51 9a9 9 0 0114.13-3.36L23 10M1 14l5.36 4.36A9 9 0 0020.49 15"/>
-          </svg>
-        </button>
-        <button class="lang-switch" id="langSwitch" onclick="toggleLang()">EN</button>
-        <button class="info-btn" onclick="openInfo()" id="infoBtnTitle" title="Hoe werkt het?">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="16" x2="12" y2="12"/>
-            <line x1="12" y1="8" x2="12.01" y2="8"/>
-          </svg>
-        </button>
-      </div>
+      <div class="brand-name" data-i18n="appName">KM Tracker</div>
+      <div class="brand-sub" id="headerDate"></div>
     </div>
   </div>
-  <div class="road">
-    <svg class="car-svg lane-top right car-1" width="70" height="30" viewBox="0 0 70 30">
-      <rect x="5" y="10" width="60" height="14" rx="5" fill="#3b82f6"/>
-      <rect x="15" y="3" width="30" height="12" rx="4" fill="#60a5fa"/>
-      <rect x="18" y="5" width="11" height="7" rx="2" fill="rgba(255,255,255,.3)"/>
-      <rect x="32" y="5" width="11" height="7" rx="2" fill="rgba(255,255,255,.3)"/>
-      <circle cx="17" cy="26" r="5" fill="#1e293b"/><circle cx="17" cy="26" r="3" fill="#475569"/>
-      <circle cx="53" cy="26" r="5" fill="#1e293b"/><circle cx="53" cy="26" r="3" fill="#475569"/>
-      <rect x="60" y="14" width="6" height="3" rx="1" fill="#fbbf24" opacity=".8"/>
-      <rect x="4"  y="14" width="5" height="3" rx="1" fill="#ef4444" opacity=".8"/>
-    </svg>
-    <svg class="car-svg lane-bottom left car-2" width="76" height="32" viewBox="0 0 76 32">
-      <rect x="5" y="10" width="66" height="16" rx="5" fill="#dc2626"/>
-      <rect x="16" y="2" width="36" height="14" rx="5" fill="#ef4444"/>
-      <rect x="20" y="4" width="12" height="8" rx="2" fill="rgba(255,255,255,.25)"/>
-      <rect x="36" y="4" width="12" height="8" rx="2" fill="rgba(255,255,255,.25)"/>
-      <circle cx="18" cy="28" r="5.5" fill="#1e293b"/><circle cx="18" cy="28" r="3.5" fill="#475569"/>
-      <circle cx="58" cy="28" r="5.5" fill="#1e293b"/><circle cx="58" cy="28" r="3.5" fill="#475569"/>
-      <rect x="66" y="15" width="6" height="3" rx="1" fill="#fbbf24" opacity=".8"/>
-      <rect x="4"  y="15" width="5" height="3" rx="1" fill="#ef4444" opacity=".6"/>
-    </svg>
-    <svg class="car-svg lane-top right car-3" width="60" height="26" viewBox="0 0 60 26">
-      <rect x="4" y="9" width="52" height="12" rx="4" fill="#22c55e"/>
-      <rect x="14" y="3" width="24" height="10" rx="3" fill="#4ade80"/>
-      <rect x="17" y="5" width="8" height="6" rx="1.5" fill="rgba(255,255,255,.3)"/>
-      <rect x="28" y="5" width="8" height="6" rx="1.5" fill="rgba(255,255,255,.3)"/>
-      <circle cx="14" cy="23" r="4.5" fill="#1e293b"/><circle cx="14" cy="23" r="2.5" fill="#475569"/>
-      <circle cx="46" cy="23" r="4.5" fill="#1e293b"/><circle cx="46" cy="23" r="2.5" fill="#475569"/>
-      <rect x="52" y="12" width="5" height="2.5" rx="1" fill="#fbbf24" opacity=".8"/>
-    </svg>
-    <svg class="car-svg lane-bottom left car-4" width="82" height="34" viewBox="0 0 82 34">
-      <rect x="5" y="6" width="72" height="20" rx="4" fill="#e2e8f0"/>
-      <rect x="8" y="2" width="26" height="14" rx="3" fill="#f1f5f9"/>
-      <rect x="11" y="4" width="9" height="8" rx="2" fill="rgba(100,180,255,.35)"/>
-      <rect x="23" y="4" width="9" height="8" rx="2" fill="rgba(100,180,255,.35)"/>
-      <circle cx="20" cy="29" r="5.5" fill="#1e293b"/><circle cx="20" cy="29" r="3.5" fill="#475569"/>
-      <circle cx="62" cy="29" r="5.5" fill="#1e293b"/><circle cx="62" cy="29" r="3.5" fill="#475569"/>
-      <rect x="72" y="13" width="6" height="3" rx="1" fill="#fbbf24" opacity=".7"/>
-    </svg>
-  </div>
-</div>
-
-<!-- ═══ UPDATE BANNER ═══ -->
-<div class="update-banner" id="updateBanner">
-  <div class="update-banner-icon">🚀</div>
-  <div class="update-banner-text">
-    <strong id="updateBannerTitle">Nieuwe versie beschikbaar</strong>
-    <span id="updateBannerSub"></span>
-  </div>
-  <div class="update-banner-actions">
-    <button class="btn-update" id="updateDownloadBtn" onclick="downloadUpdate()">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-      </svg>
-      <span id="updateDownloadLabel">Downloaden</span>
+  <div class="top-actions">
+    <button class="chip" id="checkUpdateBtn" onclick="manualCheckUpdate()" data-i18n-title="checkUpdate">
+      <span id="versionBadge"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.13-3.36L23 10M1 14l5.36 4.36A9 9 0 0020.49 15"/></svg>
     </button>
-    <button class="btn-update-dismiss" onclick="dismissUpdate()" id="updateDismissBtn">✕</button>
+    <button class="chip" id="langSwitch" onclick="toggleLang()">EN</button>
+    <button class="chip" onclick="openInfo()" data-i18n-title="helpTitle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 2.5-3 4.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      <span class="chip-text" data-i18n="help">IBS-export</span>
+    </button>
   </div>
-</div>
+</header>
 
-<!-- ═══ READING REMINDER BANNER ═══ -->
-<div class="reading-reminder" id="readingReminderBanner">
-  <div style="font-size:18px;flex-shrink:0">📍</div>
-  <div class="reading-reminder-text">
-    <strong id="readingReminderTitle">Kilometerstand invoeren</strong>
-    <span id="readingReminderSub">Het is bijna het einde van de maand — voer je km-stand in voor een nauwkeurig overzicht</span>
-  </div>
-  <div class="reading-reminder-actions">
-    <button class="btn-reading-enter" onclick="openReadingsSection()" id="readingReminderBtn">Invoeren</button>
-    <button class="btn-update-dismiss" onclick="dismissReadingReminder()">✕</button>
-  </div>
-</div>
+<main class="wrap">
 
-<!-- ═══ BACKUP BANNER ═══ -->
-<div class="reading-reminder backup-banner" id="backupBanner">
-  <div style="font-size:18px;flex-shrink:0" id="backupBannerIcon">💾</div>
-  <div class="reading-reminder-text">
-    <strong id="backupBannerTitle"></strong>
-    <span id="backupBannerSub"></span>
+  <!-- Notices -->
+  <div class="notice" id="updateBanner" role="status">
+    <div class="notice-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg></div>
+    <div class="notice-text"><strong id="updateBannerTitle">Nieuwe versie beschikbaar</strong><span id="updateBannerSub"></span></div>
+    <div class="notice-actions">
+      <button class="btn btn-primary btn-sm" id="updateDownloadBtn" onclick="downloadUpdate()"><span id="updateDownloadLabel">Downloaden</span></button>
+      <button class="icon-x" onclick="dismissUpdate()" id="updateDismissBtn" data-i18n-title="close">×</button>
+    </div>
   </div>
-  <div class="reading-reminder-actions">
-    <button class="btn-reading-enter" id="backupBannerBtn"></button>
-    <button class="btn-update-dismiss" onclick="dismissBackupBanner()">✕</button>
+  <div class="notice remind" id="readingReminderBanner" role="status">
+    <div class="notice-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-3"/><path d="M9 3h6"/></svg></div>
+    <div class="notice-text"><strong id="readingReminderTitle"></strong><span id="readingReminderSub"></span></div>
+    <div class="notice-actions">
+      <button class="btn btn-ghost btn-sm" onclick="openReadingsSection()" id="readingReminderBtn"></button>
+      <button class="icon-x" onclick="dismissReadingReminder()" data-i18n-title="close">×</button>
+    </div>
   </div>
-</div>
+  <div class="notice" id="backupBanner" role="status">
+    <div class="notice-mark" id="backupBannerIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><rect x="8" y="13" width="8" height="5"/></svg></div>
+    <div class="notice-text"><strong id="backupBannerTitle"></strong><span id="backupBannerSub"></span></div>
+    <div class="notice-actions">
+      <button class="btn btn-ghost btn-sm" id="backupBannerBtn"></button>
+      <button class="icon-x" onclick="dismissBackupBanner()" data-i18n-title="close">×</button>
+    </div>
+  </div>
 
-<!-- ═══ INFO MODAL ═══ -->
-<div class="modal-overlay" id="infoModal" onclick="closeInfoOnBg(event)">
-  <div class="modal">
-    <div class="modal-header">
-      <div class="modal-header-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
-          <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
-        </svg>
-      </div>
+  <!-- Hero: the sign and the road -->
+  <section aria-labelledby="signHeading">
+    <div class="sign" id="sign"><div class="sign-inner" id="signBody"></div></div>
+    <div class="road" id="road" hidden></div>
+    <p class="road-caption" id="roadCaption"></p>
+  </section>
+
+  <div class="two-col">
+    <section class="panel" aria-labelledby="hNow">
+      <h2 id="hNow" data-i18n="hNow">Stand van zaken</h2>
+      <dl class="ledger" id="ledgerNow"></dl>
+    </section>
+    <section class="panel" aria-labelledby="hForecast">
+      <h2 id="hForecast" data-i18n="hForecast">Als je zo doorrijdt</h2>
+      <dl class="ledger" id="forecastRow"></dl>
+      <ul class="actions-list" id="insightsCard"></ul>
+    </section>
+  </div>
+
+  <section class="panel" id="sec-monthly" aria-labelledby="hMonthly">
+    <div class="panel-head">
       <div>
-        <div class="modal-title" id="modalTitle">Hoe werkt het?</div>
-        <div class="modal-subtitle" id="modalSubtitle">CSV exporteren vanuit IBS</div>
+        <h2 id="hMonthly" data-i18n="hMonthly">Privé-km per maand</h2>
+        <p class="panel-sub" data-i18n="monthlySub">Gereden km volgens je km-stand, min je zakelijke ritten.</p>
+      </div>
+      <div class="head-controls">
+        <div class="seg" role="group" data-i18n-aria="rangeLabel">
+          <button type="button" data-range="now" aria-pressed="true" onclick="setMonthlyPeriod('now')" data-i18n="rangeNow">Tot nu</button>
+          <button type="button" data-range="all" aria-pressed="false" onclick="setMonthlyPeriod('all')" data-i18n="rangeAll">Hele lease</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="tableToggle" aria-expanded="false" aria-controls="monthTable" onclick="toggleMonthTable()" data-i18n="showTable">Toon als tabel</button>
       </div>
     </div>
-    <ol class="modal-steps" id="modalSteps"></ol>
-    <div class="modal-footer">
-      <button class="btn btn-primary" onclick="closeInfo()" id="modalCloseBtn">Sluiten</button>
-    </div>
-  </div>
-</div>
+    <div class="chart-box"><svg id="barChart" role="img" data-i18n-aria="barAria"></svg><div class="tooltip" id="barTip" role="presentation"></div></div>
+    <div class="legend" id="barLegend"></div>
+    <div class="table-scroll" id="monthTable" hidden></div>
 
-<div class="container">
+    <h3 data-i18n="hCumulative">Opgeteld sinds de start van je lease</h3>
+    <div class="chart-box"><svg id="lineChart" role="img" data-i18n-aria="lineAria"></svg><div class="tooltip" id="lineTip" role="presentation"></div></div>
+    <div class="legend" id="lineLegend"></div>
+  </section>
 
-  <!-- ═══ INSTELLINGEN ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-settings')">
-    <span id="lblSettings">Instellingen</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body" id="sec-settings">
-    <div class="card">
-      <div class="form-row">
-        <div class="form-group">
-          <label for="leaseStart" id="lblLeaseStart">Leasedatum start</label>
-          <input type="date" lang="nl" id="leaseStart" oninput="saveSettings(); render()">
-        </div>
-        <div class="form-group">
-          <label for="leaseEnd" id="lblLeaseEnd">Leasedatum einde</label>
-          <input type="date" lang="nl" id="leaseEnd" oninput="saveSettings(); render()">
-        </div>
-        <div class="form-group">
-          <label for="totalKm" id="lblTotalKm">Huidige km-stand auto</label>
-          <input type="number" id="totalKm" min="0" step="1" placeholder="bijv. 24500" oninput="saveSettings(); render()">
-        </div>
-        <div class="form-group" style="justify-content:flex-end">
-          <button class="btn btn-ghost btn-sm" onclick="clearAll()" id="btnClearAll">Alles wissen</button>
-        </div>
+  <section class="panel" id="sec-trips" aria-labelledby="hTrips">
+    <div class="panel-head">
+      <div>
+        <h2 id="hTrips" data-i18n="hTrips">Zakelijke ritten</h2>
+        <p class="panel-sub" id="tripCount"></p>
       </div>
+      <div class="toolbar">
+        <button class="btn btn-ghost btn-sm" onclick="exportCsv()" data-i18n="exportCsv">Exporteren als CSV</button>
+      </div>
+    </div>
+    <div class="dropzone" id="uploadArea"
+         ondragover="event.preventDefault(); this.classList.add('drag-over')"
+         ondragleave="this.classList.remove('drag-over')"
+         ondrop="handleDrop(event)">
+      <p><span data-i18n="dropText">Sleep je IBS-export hierheen om ritten toe te voegen.</span>
+        <small data-i18n-html="dropHint">CSV of Excel met de kolommen Date en Distance.</small></p>
+      <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileInput').click()" data-i18n="chooseFile">Bestand kiezen</button>
+      <button class="btn btn-ghost btn-sm" onclick="openInfo()" data-i18n="howExport">Zo exporteer je uit IBS</button>
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="handleFile(this.files[0])">
+    </div>
+    <div class="upload-msg" id="uploadPreview" role="status"></div>
+    <div class="months" id="tripTable"></div>
+  </section>
+
+  <section class="panel" id="sec-readings" aria-labelledby="hReadings">
+    <h2 id="hReadings" data-i18n="hReadings">Kilometerstanden</h2>
+    <p class="panel-sub" data-i18n="readingsSub">Noteer aan het eind van elke maand je km-stand. Dan rekent het maandoverzicht met echte cijfers in plaats van gemiddelden.</p>
+    <div class="inline-form">
+      <div class="field"><label for="readingDate" data-i18n="lblReadingDate">Datum</label><input type="date" lang="nl" id="readingDate"></div>
+      <div class="field"><label for="readingKm" data-i18n="lblReadingKm">Km-stand</label><input type="number" id="readingKm" min="0" step="1" inputmode="numeric" data-i18n-ph="kmPlaceholder"></div>
+      <button class="btn btn-primary" onclick="addReading()" id="btnAddReading" data-i18n="btnAddReading">Km-stand opslaan</button>
+    </div>
+    <ul class="readings" id="readingsTableBody"></ul>
+  </section>
+
+  <section class="panel" id="sec-settings" aria-labelledby="hSettings">
+    <h2 id="hSettings" data-i18n="hSettings">Leasegegevens en back-up</h2>
+    <div class="fields">
+      <div class="field"><label for="leaseStart" data-i18n="lblLeaseStart">Start van je lease</label><input type="date" lang="nl" id="leaseStart" oninput="saveSettings(); render()"></div>
+      <div class="field"><label for="leaseEnd" data-i18n="lblLeaseEnd">Einde van je lease</label><input type="date" lang="nl" id="leaseEnd" oninput="saveSettings(); render()"></div>
+      <div class="field"><label for="totalKm" data-i18n="lblTotalKm">Huidige km-stand</label><input type="number" id="totalKm" min="0" step="1" inputmode="numeric" data-i18n-ph="kmPlaceholder" oninput="saveSettings(); render()"><span class="hint" data-i18n="totalKmHint">Zoals op het dashboard van je auto.</span></div>
+    </div>
+
+    <div class="subsection">
+      <h3 data-i18n="hBackup">Back-up</h3>
       <div class="autosave-row">
         <div class="autosave-status"><span class="as-dot" id="asDot"></span><span id="asStatus"></span></div>
         <div class="autosave-actions" id="asActions"></div>
       </div>
+      <div class="toolbar" style="margin-top:14px">
+        <button class="btn btn-ghost btn-sm" onclick="exportJson()" id="btnExportJson" data-i18n="exportJson">Back-up downloaden</button>
+        <label class="btn btn-ghost btn-sm" id="btnImportJsonLabel">
+          <span data-i18n="importJson">Back-up terugzetten</span>
+          <input type="file" id="jsonFileInput" accept=".json" hidden onchange="handleJsonFile(this.files[0])">
+        </label>
+      </div>
     </div>
-  </div>
 
-  <!-- ═══ KM-STAND LOG ═══ -->
-  <div class="section-label collapsed" onclick="toggleSection('sec-readings')">
-    <span id="lblReadings">Kilometerstand log</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body collapsed" id="sec-readings">
-    <div class="card">
-      <div class="readings-form">
-        <div class="form-group">
-          <label for="readingDate" id="lblReadingDate">Datum</label>
-          <input type="date" lang="nl" id="readingDate">
-        </div>
-        <div class="form-group">
-          <label for="readingKm" id="lblReadingKm">Kilometerstand</label>
-          <input type="number" id="readingKm" min="0" step="1" placeholder="bijv. 24500">
-        </div>
-        <div class="form-group" style="justify-content:flex-end">
-          <button class="btn btn-primary btn-sm" onclick="addReading()" id="btnAddReading">+ Toevoegen</button>
-        </div>
-      </div>
-      <table class="readings-table">
-        <thead><tr>
-          <th id="thReadingDate">Datum</th>
-          <th id="thReadingKm">Kilometerstand</th>
-          <th></th>
-        </tr></thead>
-        <tbody id="readingsTableBody"></tbody>
-      </table>
+    <div class="danger-row">
+      <span data-i18n="dangerText">Begin opnieuw: wist ritten, km-standen en leasegegevens in deze browser.</span>
+      <span class="toolbar">
+        <button class="btn btn-danger btn-sm" onclick="deleteAllTrips()" id="btnDeleteAll" data-i18n="btnDeleteAll">Alle ritten verwijderen</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAll()" id="btnClearAll" data-i18n="btnClearAll">Alles wissen</button>
+      </span>
     </div>
-  </div>
+  </section>
+</main>
 
-  <!-- ═══ DASHBOARD ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-dashboard')">
-    <span id="lblDashboard">Dashboard</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body" id="sec-dashboard">
-    <div class="hero idle" id="heroCard">
-      <div>
-        <div class="hero-eyebrow" id="heroEyebrow">Privé km t.o.v. budget t/m vandaag</div>
-        <div class="hero-number" id="heroValue">—<span class="unit">km</span></div>
-        <div class="hero-desc" id="heroDesc">Vul km-stand en leasedatum in om te beginnen</div>
-      </div>
-      <div class="hero-icon" id="heroIcon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
-        </svg>
-      </div>
-    </div>
-    <div class="stats-row four">
-      <div class="stat">
-        <div class="indicator blue"></div>
-        <div class="stat-lbl" id="lblDays">Verstreken dagen</div>
-        <div class="stat-val" id="statDays">—</div>
-        <div class="stat-sub" id="statDaysSub">stel leasedatum in</div>
-      </div>
-      <div class="stat" id="statBudgetCard">
-        <div class="indicator blue"></div>
-        <div class="stat-lbl" id="lblBudget">Privé budget t/m vandaag</div>
-        <div class="stat-val" id="statBudget">—</div>
-        <div class="stat-sub" id="lblBudgetSub">km toegestaan (41/dag)</div>
-      </div>
-      <div class="stat">
-        <div class="indicator blue"></div>
-        <div class="stat-lbl" id="lblBusiness">Zakelijke km geregistreerd</div>
-        <div class="stat-val" id="statBusiness">0</div>
-        <div class="stat-sub" id="statBusinessSub">0 ritten</div>
-      </div>
-      <div class="stat" id="statPrivateCard">
-        <div class="indicator"></div>
-        <div class="stat-lbl" id="lblPrivate">Werkelijk privé km</div>
-        <div class="stat-val" id="statPrivate">—</div>
-        <div class="stat-sub" id="statPrivateSub">totaal km - zakelijk</div>
-      </div>
-    </div>
-    <div class="stats-row four">
-      <div class="stat" id="statFiscalCard">
-        <div class="indicator yellow"></div>
-        <div class="stat-lbl" id="lblFiscal">Privé km resterend t/m 30 sep</div>
-        <div class="stat-val" id="statFiscal">—</div>
-        <div class="stat-sub" id="statFiscalSub">fiscaal jaar</div>
-      </div>
-      <div class="stat" id="statLeaseRemCard">
-        <div class="indicator yellow"></div>
-        <div class="stat-lbl" id="lblLeaseRem">Privé km resterend t/m einde lease</div>
-        <div class="stat-val" id="statLeaseRem">—</div>
-        <div class="stat-sub" id="statLeaseRemSub">einde leasecontract</div>
-      </div>
-      <div class="stat" id="statDailyAllowanceCard">
-        <div class="indicator"></div>
-        <div class="stat-lbl" id="lblDailyAllowance">Privé km/dag over</div>
-        <div class="stat-val" id="statDailyAllowance">—</div>
-        <div class="stat-sub" id="statDailyAllowanceSub">tot einde lease</div>
-      </div>
-      <div class="stat" id="statRemainCard">
-        <div class="indicator"></div>
-        <div class="stat-lbl" id="lblRemain">Resterende leasedagen</div>
-        <div class="stat-val" id="statRemain">—</div>
-        <div class="stat-sub" id="statRemainSub">stel einddatum in</div>
-      </div>
-    </div>
-    <div class="progress-card" id="progressCard" style="display:none">
-      <div class="progress-head">
-        <span id="lblProgress">Werkelijk privé km t.o.v. budget</span>
-        <span id="progressLabel"></span>
-      </div>
-      <div class="progress-track">
-        <div class="progress-bar" id="progressFill" style="width:0%"></div>
-      </div>
-    </div>
-  </div>
+<footer class="foot" data-i18n="footer">Je gegevens blijven op dit apparaat. Er wordt niets naar een server gestuurd.</footer>
 
-  <!-- ═══ MAANDOVERZICHT ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-monthly')">
-    <span id="lblMonthly">Maandoverzicht</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+<!-- Help modal -->
+<div class="modal-overlay" id="infoModal" onclick="closeInfoOnBg(event)">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-subtitle" id="modalSubtitle"></div>
+    <ol class="modal-steps" id="modalSteps"></ol>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="closeInfo()" id="modalCloseBtn"></button></div>
   </div>
-  <div class="sec-body" id="sec-monthly">
-    <div class="card">
-      <div class="chart-header">
-        <div class="chart-title-label" id="lblBarChart">Geschatte privé km per maand</div>
-        <div class="time-toggle">
-          <button class="time-btn active" data-period="6m"  onclick="setMonthlyPeriod('6m')">6M</button>
-          <button class="time-btn" data-period="12m" onclick="setMonthlyPeriod('12m')">12M</button>
-          <button class="time-btn" data-period="48m" onclick="setMonthlyPeriod('48m')" id="btnPeriodAll">48M</button>
-        </div>
-      </div>
-      <div class="chart-wrap">
-        <svg id="barChart" class="chart-svg" viewBox="0 0 820 210" preserveAspectRatio="xMidYMid meet"></svg>
-      </div>
-      <div class="chart-divider"></div>
-      <div class="chart-title-label" id="lblLineChart" style="margin-bottom:12px">Cumulatief privé km vs budget</div>
-      <div class="chart-wrap">
-        <svg id="lineChart" class="chart-svg" viewBox="0 0 820 180" preserveAspectRatio="xMidYMid meet"></svg>
-      </div>
-    </div>
-  </div>
-
-  <!-- ═══ PROGNOSE ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-forecast')">
-    <span id="lblForecast">Prognose einde lease</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body" id="sec-forecast">
-    <div class="stats-row four" id="forecastRow"></div>
-  </div>
-
-  <!-- ═══ INZICHTEN ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-insights')">
-    <span id="lblInsights">Inzichten</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body" id="sec-insights">
-    <div class="card" id="insightsCard" style="min-height:60px"></div>
-  </div>
-
-  <!-- ═══ UPLOAD ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-upload')">
-    <span id="lblUpload">Bestand uploaden</span>
-    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body" id="sec-upload">
-    <div class="card">
-      <p id="uploadDesc" style="font-size:13px; color:var(--text-dim); margin-bottom:14px">
-        Upload een CSV- of Excel-bestand met kolommen <strong style="color:var(--text)">Date</strong> en <strong style="color:var(--text)">Distance</strong>.
-        Ritten buiten de leaseperiode worden automatisch genegeerd.
-      </p>
-      <div class="upload-zone" id="uploadArea" onclick="document.getElementById('fileInput').click()"
-           ondragover="event.preventDefault(); this.classList.add('drag-over')"
-           ondragleave="this.classList.remove('drag-over')"
-           ondrop="handleDrop(event)">
-        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="handleFile(this.files[0])">
-        <div class="icon">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:.5">
-            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-        </div>
-        <p id="uploadClickText">Klik of sleep een bestand hierheen</p>
-        <small>.csv, .xlsx, .xls</small>
-      </div>
-      <div class="upload-msg" id="uploadPreview"></div>
-    </div>
-  </div>
-
-  <!-- ═══ RITTENLIJST ═══ -->
-  <div class="section-label" onclick="toggleSection('sec-trips')">
-    <span id="lblTrips">Rittenlijst</span>
-    <span id="tripCount" style="font-weight:500; color:rgba(255,255,255,.2); cursor:default" onclick="event.stopPropagation()"></span>
-    <div style="margin-left:auto; display:flex; gap:8px; flex-shrink:0" onclick="event.stopPropagation()">
-      <button class="btn btn-danger-outline btn-sm" onclick="deleteAllTrips()" id="btnDeleteAll">Verwijder alles</button>
-      <button class="btn btn-ghost btn-sm" onclick="exportCsv()">&#8659; CSV</button>
-      <button class="btn btn-ghost btn-sm" onclick="exportJson()" id="btnExportJson">&#8659; JSON</button>
-      <label class="btn btn-ghost btn-sm" style="cursor:pointer" id="btnImportJsonLabel">
-        <span id="btnImportJsonText">&#8657; JSON</span>
-        <input type="file" id="jsonFileInput" accept=".json" style="display:none" onchange="handleJsonFile(this.files[0])">
-      </label>
-    </div>
-    <svg class="chevron" style="margin-left:8px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </div>
-  <div class="sec-body" id="sec-trips">
-    <div class="card table-card">
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th id="thDate">Datum</th><th id="thKm">Km</th><th></th></tr></thead>
-          <tbody id="tripTable"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ─── Storage ─── */
-const APP_VERSION   = '1.8';
+const APP_VERSION   = '2.0';
 const STORAGE_KEY   = 'km_tracker_v2';
 const DAILY_PRIVATE = 41;
 
@@ -1030,366 +505,394 @@ let lang = localStorage.getItem(LANG_KEY) || 'nl';
 
 const TRANSLATIONS = {
   nl: {
-    pageTitle:        'Kilometer Registratie',
-    headerTitle:      'Km <span class="highlight">Registratie</span>',
-    headerSubtitle:   'Zakelijke en privé kilometer administratie',
-    infoBtnTitle:     'Hoe werkt het?',
-    langToggle:       'EN',
+    locale: 'nl-NL',
+    pageTitle: 'KM Tracker',
+    appName: 'KM Tracker',
+    langToggle: 'EN',
+    checkUpdate: 'Controleren op een nieuwe versie',
+    helpTitle: 'Zo exporteer je je ritten uit IBS',
+    help: 'IBS-export',
+    close: 'Sluiten',
     // modal
-    modalTitle:       'Hoe werkt het?',
-    modalSubtitle:    'CSV exporteren vanuit IBS',
+    modalTitle: 'Ritten exporteren uit IBS',
+    modalSubtitle: 'Zo krijg je je zakelijke ritten in deze app.',
     modalSteps: [
-      'Ga naar <strong>Submit Expenses → KM &amp; HW</strong> in IBS',
-      'Ga naar <strong>Reports</strong>',
-      'Vink alle rapportages aan die je wilt exporteren',
-      'Klik op de <strong>Export</strong>-knop bovenaan (naast het prullenbak-icoon)',
-      'Sleep het gedownloade <strong>.CSV</strong>-bestand naar de uploadbox in deze tool',
+      'Ga in IBS naar <strong>Submit Expenses → KM &amp; HW</strong>.',
+      'Open <strong>Reports</strong>.',
+      'Vink de rapportages aan die je wilt exporteren.',
+      'Klik bovenaan op <strong>Export</strong>, naast het prullenbak-icoon.',
+      'Sleep het gedownloade <strong>.csv</strong>-bestand naar het vak bij Zakelijke ritten.',
     ],
     modalClose: 'Sluiten',
-    // sections
-    lblSettings:  'Instellingen',
-    lblDashboard: 'Dashboard',
-    lblUpload:    'Bestand uploaden',
-    lblTrips:     'Rittenlijst',
-    // form
-    lblLeaseStart: 'Leasedatum start',
-    lblLeaseEnd:   'Leasedatum einde',
-    lblTotalKm:    'Huidige km-stand auto',
-    totalKmPlaceholder: 'bijv. 24500',
-    btnClearAll:   'Alles wissen',
-    // stats labels
-    lblDays:      'Verstreken dagen',
-    lblBudget:    'Privé budget t/m vandaag',
-    lblBudgetSub: 'km toegestaan (41/dag)',
-    lblBusiness:  'Zakelijke km geregistreerd',
-    lblPrivate:   'Werkelijk privé km',
-    lblFiscal:    'Privé km resterend t/m 30 sep',
-    lblLeaseRem:  'Privé km resterend t/m einde lease',
-    lblDailyAllowance: 'Privé km/dag over',
-    lblRemain:    'Resterende leasedagen',
-    lblProgress:  'Werkelijk privé km t.o.v. budget',
-    // hero
-    heroEyebrow: 'Privé km t.o.v. budget t/m vandaag',
-    heroIdle:    'Vul km-stand en leasedatum in om te beginnen',
-    heroUnder:   (n) => `ONDER budget — nog ${n} km ruimte`,
-    heroOver:    (n) => `BOVEN budget — ${n} km te veel privé gereden`,
-    // dynamic stat subs
-    daysSub:        (total) => `van ${total} leasedagen`,
-    daysSubEmpty:   'stel leasedatum in',
-    businessSub:    (n) => `${n} rit${n !== 1 ? 'ten' : ''}`,
-    privateSubDef:  'totaal km - zakelijk',
-    privateUnder:   (n) => `${n} km onder budget`,
-    privateOver:    (n) => `${n} km boven budget`,
-    privateEmpty:   'vul km-stand in',
-    fiscalAvail:    (d) => `beschikbaar t/m ${d}`,
-    fiscalShort:    (d) => `km tekort t/m ${d}`,
-    fiscalEmpty:    (d) => d ? `t/m ${d}` : 'fiscaal jaar',
-    leaseRemAvail:  'beschikbaar t/m einde lease',
-    leaseRemShort:  'km tekort t/m einde lease',
-    leaseRemEmpty:  'stel einddatum in',
-    dailyAllowanceSub: 'tot einde lease',
-    dailyAllowanceEasy: 'ruimte boven dagbudget',
-    dailyAllowanceTight: 'minder dan dagbudget',
-    dailyAllowanceOver: (n) => `${n} km tekort nu`,
-    dailyAllowanceEmpty: 'stel einddatum en km-stand in',
-    remainSub:      'tot einde lease',
-    remainWarning:  'bijna afgelopen!',
-    remainCaution:  'minder dan 3 maanden',
-    remainEmpty:    'stel einddatum in',
-    // upload
-    uploadDesc:  'Upload een CSV- of Excel-bestand met kolommen <strong style="color:var(--text)">Date</strong> en <strong style="color:var(--text)">Distance</strong>. Ritten buiten de leaseperiode worden automatisch genegeerd.',
-    uploadClick: 'Klik of sleep een bestand hierheen',
-    // table
-    thDate:      'Datum',
-    thKm:        'Km',
-    emptyTrips:  'Nog geen ritten geregistreerd',
-    btnDeleteAll:'Verwijder alles',
-    btnDelete:   'Verwijder',
-    // toasts
-    toastDeleted:    'Rit verwijderd.',
-    toastNoTrips:    'Geen ritten.',
+    // sign
+    signSetupPlate: 'Nog in te vullen',
+    signSetupTitle: 'Vul je leasegegevens in',
+    signSetupBody: 'Met de startdatum van je lease en je huidige km-stand zie je hier of je binnen je privébudget van 41 km per dag blijft.',
+    signSetupBtn: 'Leasegegevens invullen',
+    signOverPlate: 'Boven je privébudget',
+    signUnderPlate: 'Binnen je privébudget',
+    signOverWhat: (d) => `te veel privé gereden sinds ${d}`,
+    signUnderWhat: (d) => `privé-ruimte over sinds ${d}`,
+    signPenaltyNow: 'Boete als je vandaag afrekent',
+    signPerDay: (d) => `Privé per dag mogelijk tot ${d}`,
+    signPerDayNone: (d) => `Privé per dag mogelijk tot ${d}`,
+    signFiscal: (d) => `Nog vrij tot ${d}`,
+    signFiscalShort: (d) => `Tekort tot ${d}`,
+    signBasis: (km) => `Berekend met km-stand ${km}.`,
+    signUpdateKm: 'Km-stand bijwerken',
+    kmUnit: 'km',
+    // road
+    roadToday: 'Vandaag',
+    roadYears: (k) => `${k} jaar`,
+    roadYou: 'Jouw privé-km',
+    roadCaption: (u, t) => `Je hebt ${u}% van het privébudget voor de hele lease gebruikt, terwijl ${t}% van de leaseperiode voorbij is.`,
+    roadAria: (u, t) => `Leaseperiode als weg: ${t}% van de tijd is voorbij, ${u}% van het privébudget is gebruikt.`,
+    // ledger: now
+    hNow: 'Stand van zaken',
+    ldDays: 'Leasedagen voorbij',
+    ldDaysOf: (n) => `van ${n}`,
+    ldBudget: 'Privébudget tot vandaag',
+    ldBudgetNote: '41 km per dag',
+    ldBusiness: 'Zakelijk geregistreerd',
+    ldTrips: (n) => `${n} rit${n === 1 ? '' : 'ten'}`,
+    ldPrivate: 'Privé gereden',
+    ldPrivateNote: 'km-stand min zakelijk',
+    ldLeft: 'Privé over tot einde lease',
+    ldLeftShort: 'Privétekort tot einde lease',
+    ldRemain: 'Leasedagen te gaan',
+    ldEmpty: 'Vul je leasegegevens in om dit overzicht te zien.',
+    // forecast
+    hForecast: 'Als je zo doorrijdt',
+    fcPace: 'Privé per dag tot nu',
+    fcPaceNote: 'budget 41 km',
+    fcEnd: 'Privé aan het einde van de lease',
+    fcEndNote: (b) => `budget ${b} km`,
+    fcDiff: 'Verschil met budget',
+    fcOver: 'te veel',
+    fcUnder: 'over',
+    fcPenalty: 'Boete bij afrekening',
+    fcPenaltyNote: '€ 0,10 per km te veel',
+    forecastEmpty: 'Vul ook de einddatum van je lease in om de prognose te zien.',
+    actFix: (n) => `Rijd vanaf nu gemiddeld <strong>${n} km per dag minder privé</strong> om de lease zonder boete af te sluiten.`,
+    actOk: (n) => `Op dit tempo hou je <strong>${n} km</strong> privébudget over. Er is geen boete te verwachten.`,
+    actAvg: (km, b) => `Je rijdt gemiddeld <strong>${km} km privé per maand</strong>. Je budget is ongeveer ${b} km.`,
+    actBusiest: (m, km) => `Je drukste maand was <strong>${m}</strong>, met ${km} km privé.`,
+    // monthly
+    hMonthly: 'Privé-km per maand',
+    monthlySub: 'Gereden km volgens je km-stand, min je zakelijke ritten.',
+    rangeLabel: 'Periode',
+    rangeNow: 'Tot nu',
+    rangeAll: 'Hele lease',
+    showTable: 'Toon als tabel',
+    hideTable: 'Verberg tabel',
+    hCumulative: 'Opgeteld sinds de start van je lease',
+    barAria: 'Staafdiagram van privé-km per maand met het maandbudget als referentielijn. De tabel bevat dezelfde cijfers.',
+    lineAria: 'Lijndiagram van opgetelde privé-km tegenover het budget. De tabel bevat dezelfde cijfers.',
+    chartEmpty: 'Nog geen gegevens voor deze periode',
+    chartPrivate: 'Privé-km',
+    chartProjected: 'Prognose',
+    chartBudget: 'Budget',
+    chartBudgetMonth: 'Budget per maand',
+    chartBudgetRef: (n) => `Budget ${n}`,
+    chartBusiness: 'Zakelijk',
+    chartSoFar: (d) => `tot en met ${d}`,
+    chartEstimate: 'Geschat uit het gemiddelde',
+    chartFromReadings: 'Volgens je km-standen',
+    chartNow: 'Nu',
+    thMonth: 'Maand',
+    thBusiness: 'Zakelijk',
+    thPrivate: 'Privé',
+    thBudget: 'Budget',
+    thDiff: 'Verschil',
+    thCumPrivate: 'Privé opgeteld',
+    thSource: 'Bron',
+    srcReadings: 'km-standen',
+    srcEstimate: 'geschat',
+    diffOver: (n) => `${n} te veel`,
+    diffUnder: (n) => `${n} over`,
+    total: 'Totaal',
+    // trips
+    hTrips: 'Zakelijke ritten',
+    tripCount: (n, km) => n ? `${n} rit${n === 1 ? '' : 'ten'}, samen ${km} km` : 'Nog geen ritten',
+    exportCsv: 'Exporteren als CSV',
+    dropText: 'Sleep je IBS-export hierheen om ritten toe te voegen.',
+    dropHint: 'CSV of Excel met de kolommen <strong>Date</strong> en <strong>Distance</strong>. Ritten buiten je leaseperiode worden overgeslagen.',
+    chooseFile: 'Bestand kiezen',
+    howExport: 'Zo exporteer je uit IBS',
+    emptyTrips: 'Nog geen ritten. Importeer je IBS-export hierboven.',
+    tripsInMonth: (n) => `${n} rit${n === 1 ? '' : 'ten'}`,
+    deleteTripAria: (d) => `Rit van ${d} verwijderen`,
+    // readings
+    hReadings: 'Kilometerstanden',
+    readingsSub: 'Noteer aan het eind van elke maand je km-stand. Dan rekent het maandoverzicht met echte cijfers in plaats van gemiddelden.',
+    lblReadingDate: 'Datum',
+    lblReadingKm: 'Km-stand',
+    kmPlaceholder: 'bijv. 31181',
+    btnAddReading: 'Km-stand opslaan',
+    readingsEmpty: 'Nog geen km-standen genoteerd.',
+    deleteReadingAria: (d) => `Km-stand van ${d} verwijderen`,
+    toastReadingAdded: 'Km-stand opgeslagen.',
+    toastReadingExists: 'Voor deze datum is al een km-stand opgeslagen.',
+    toastReadingInvalid: 'Vul een datum en een km-stand in.',
+    readingReminderTitle: 'Noteer je km-stand',
+    readingReminderSub: 'De maand is bijna om. Met een km-stand per maand klopt het maandoverzicht precies.',
+    readingReminderBtn: 'Km-stand noteren',
+    // settings
+    hSettings: 'Leasegegevens en back-up',
+    lblLeaseStart: 'Start van je lease',
+    lblLeaseEnd: 'Einde van je lease',
+    lblTotalKm: 'Huidige km-stand',
+    totalKmHint: 'Zoals op het dashboard van je auto.',
+    hBackup: 'Back-up',
+    exportJson: 'Back-up downloaden',
+    importJson: 'Back-up terugzetten',
+    dangerText: 'Opnieuw beginnen wist de gegevens in deze browser. Je back-upbestand blijft bestaan.',
+    btnDeleteAll: 'Alle ritten verwijderen',
+    btnClearAll: 'Alles wissen',
+    footer: 'Je gegevens blijven op dit apparaat. Er gaat niets naar een server.',
+    // toasts & messages
+    toastDeleted: 'Rit verwijderd.',
+    toastNoTrips: 'Er zijn geen ritten.',
     toastAllDeleted: 'Alle ritten verwijderd.',
-    toastCleared:    'Alles gewist.',
-    confirmDeleteAll:(n) => `Alle ${n} ritten verwijderen?`,
-    confirmClearAll: 'Alles wissen (ritten + instellingen)?',
+    toastCleared: 'Alles gewist.',
+    confirmDeleteAll: (n) => `Alle ${n} ritten verwijderen?`,
+    confirmClearAll: 'Alles wissen? Ritten, km-standen en leasegegevens in deze browser worden verwijderd.',
     importResult: (added, oor, skip) => {
-      let m = `${added} rit${added !== 1 ? 'ten' : ''} geïmporteerd.`;
-      if (oor)  m += ` ${oor} buiten leaseperiode.`;
-      if (skip) m += ` ${skip} overgeslagen.`;
+      let m = `${added} rit${added !== 1 ? 'ten' : ''} toegevoegd.`;
+      if (oor)  m += ` ${oor} buiten je leaseperiode overgeslagen.`;
+      if (skip) m += ` ${skip} regels zonder geldige datum of afstand overgeslagen.`;
       return m;
     },
-    uploadBadType: 'Niet-ondersteund type. Gebruik .csv, .xlsx of .xls.',
-    uploadEmpty:   'Bestand leeg.',
-    uploadBadCols: (hdr) => `Kolommen niet herkend (${hdr.join(', ')}). Verwacht: "Date" en "Distance".`,
-    uploadReadErr: (msg) => `Kan niet lezen: ${msg}`,
-    // charts
-    chartEmpty:       'Geen gegevens voor deze periode',
-    chartActual:      'Werkelijk',
-    chartPrivate:     'Privé km',
-    chartBudget:      'Budget (41/dag)',
-    chartProjected:   'Prognose',
-    chartUnderBudget: 'Onder budget',
-    chartOverBudget:  'Boven budget',
-    // monthly
-    lblMonthly:     'Maandoverzicht',
-    lblBarChart:    'Geschatte privé km per maand',
-    lblLineChart:   'Cumulatief privé km vs budget',
-    periodAll:      'Alles',
-    // forecast
-    lblForecast:    'Prognose einde lease',
-    forecastEmpty:  'Stel leasedatum start én einde in om de prognose te zien.',
-    forecastPace:   'Gem. privé km/dag',
-    forecastPaceKm: 'budget: 41 km/dag',
-    forecastBusiness: 'Prognose privé km',
-    forecastAtLeaseEnd: 'bij einde leasecontract',
-    forecastMargin: 'Prognose privé marge',
-    forecastPrivateBudget: (b) => `budget: ${b} km`,
-    forecastPenalty: 'Verwachte boete',
-    forecastPenaltyRate: '€ 0,10 per km te veel',
-    // json backup
-    jsonImportOk:   (n) => `${n} ritten hersteld uit back-up.`,
-    jsonImportErr:  (msg) => `Importfout: ${msg}`,
-    // insights
-    lblInsights:    'Inzichten',
-    insightsEmpty:     'Voeg ritten toe om inzichten te zien.',
-    insightAvg:        (km) => `Gemiddeld <strong>${km} privé km</strong> per maand.`,
-    insightBusiest:    (m, km) => `Maand met meeste privé km: <strong>${m}</strong> met <strong>${km} km</strong>.`,
-    insightPrivatePace:(n) => `Jouw gem. privé km/dag is <strong>${n} km</strong> (budget: <strong>41 km</strong>).`,
-    insightOver:       (km, pen) => `Op dit tempo rijd je de lease uit met <strong>${km} km te veel privé</strong>. Verwachte boete: <strong>${pen}</strong>.`,
-    insightUnder:      (km) => `Op dit tempo eindig je de lease met <strong>${km} km privé over</strong> — geen boete verwacht.`,
-    insightFix:        (n) => `Om de boete te vermijden moet je <strong>${n} km/dag minder privé rijden</strong>.`,
-    locale: 'nl-NL',
-    // update banner
-    updateTitle:     'Nieuwe versie beschikbaar',
-    updateSub:       (v) => `versie ${v} is uitgebracht`,
-    updateDownload:  'Downloaden',
-    updateDismiss:   '✕',
-    // readings section
-    lblReadings:        'Kilometerstand log',
-    lblReadingDate:     'Datum',
-    lblReadingKm:       'Kilometerstand',
-    btnAddReading:      '+ Toevoegen',
-    thReadingDate:      'Datum',
-    thReadingKm:        'Kilometerstand',
-    readingsEmpty:      'Nog geen km-standen ingevoerd',
-    readingKmPlaceholder: 'bijv. 24500',
-    toastReadingAdded:  'Km-stand opgeslagen.',
-    toastReadingExists: 'Er bestaat al een invoer voor deze datum.',
-    toastReadingInvalid:'Vul een geldige datum en km-stand in.',
-    // reminder banner
-    readingReminderTitle: 'Kilometerstand invoeren',
-    readingReminderSub:   'Het is bijna het einde van de maand — voer je km-stand in voor een nauwkeurig overzicht',
-    readingReminderBtn:   'Invoeren',
+    uploadBadType: 'Dit bestandstype wordt niet ondersteund. Gebruik .csv, .xlsx of .xls.',
+    uploadEmpty: 'Het bestand bevat geen ritten.',
+    uploadBadCols: (hdr) => `De kolommen ${hdr.join(', ')} zijn niet herkend. Het bestand heeft de kolommen Date en Distance nodig.`,
+    uploadReadErr: (msg) => `Het bestand kan niet worden gelezen: ${msg}`,
+    jsonImportOk: (n) => `Back-up teruggezet met ${n} ritten.`,
+    jsonImportErr: (msg) => `Back-up niet teruggezet: ${msg}`,
+    updateTitle: 'Er is een nieuwe versie',
+    updateSub: (v) => `Versie ${v} staat klaar.`,
+    updateDownload: 'Downloaden',
+    updateLatest: (v) => `Je hebt de nieuwste versie (${v}).`,
+    updateFail: 'Controleren op een nieuwe versie lukt nu niet.',
     // autosave / backup
-    asUnsupported:   (b) => `Autosave naar een bestand werkt alleen in Edge en Chrome. Laatste back-up: <strong>${b}</strong>`,
-    asOff:           (b) => `Autosave uit: je data staat alleen in deze browser. Laatste back-up: <strong>${b}</strong>`,
-    asConnected:     (f, t) => `Autosave aan → <strong>${f}</strong>${t ? ` · opgeslagen ${t}` : ''}`,
-    asPaused:        (f) => `Autosave gepauzeerd: de browser vraagt opnieuw toestemming voor <strong>${f}</strong>`,
-    asError:         (m) => `Opslaan naar bestand mislukt: <strong>${m}</strong>`,
-    asNever:         'nooit',
+    asUnsupported:   (b) => `Automatisch opslaan in een bestand werkt alleen in Edge en Chrome. Laatste back-up: <strong>${b}</strong>.`,
+    asOff:           (b) => `Je gegevens staan alleen in deze browser. Laatste back-up: <strong>${b}</strong>.`,
+    asConnected:     (f, t) => `Elke wijziging wordt opgeslagen in <strong>${f}</strong>${t ? `, laatst om ${t}` : ''}.`,
+    asPaused:        (f) => `Opslaan in <strong>${f}</strong> staat stil tot je de browser weer toestemming geeft.`,
+    asError:         (m) => `Opslaan in het bestand is mislukt: <strong>${m}</strong>`,
+    asNever:         'nog nooit',
     asToday:         'vandaag',
     asDaysAgo:       (n) => n === 1 ? 'gisteren' : `${n} dagen geleden`,
-    asBtnSetup:      'Autosave instellen',
-    asBtnOpen:       'Databestand openen',
-    asBtnResume:     'Hervatten',
-    asBtnDisconnect: 'Ontkoppelen',
+    asBtnSetup:      'Automatisch opslaan instellen',
+    asBtnOpen:       'Back-upbestand openen',
+    asBtnResume:     'Opslaan hervatten',
+    asBtnDisconnect: 'Bestand loskoppelen',
     asBtnDownload:   'Back-up downloaden',
-    asToastOn:       (f) => `Autosave aan: elke wijziging wordt opgeslagen in ${f}.`,
-    asToastLoaded:   (n) => `Data geladen uit bestand (${n} ritten).`,
-    asToastOff:      'Autosave ontkoppeld. Het bestand zelf is niet gewijzigd.',
-    asToastFail:     (m) => `Autosave mislukt: ${m}`,
-    asToastBadFile:  'Dit bestand is geen geldige KM Tracker back-up.',
-    asToastClearKept:'Autosave is ontkoppeld; je databestand is bewaard.',
-    asConfirmLoad:   (l, f) => `Deze browser heeft ${l} ritten, je databestand ${f}. Gegevens uit het bestand laden?\n\nOK = bestand laden · Annuleren = bestand overschrijven met deze browser`,
+    asToastOn:       (f) => `Automatisch opslaan staat aan. Wijzigingen gaan naar ${f}.`,
+    asToastLoaded:   (n) => `Gegevens geladen uit je back-upbestand (${n} ritten).`,
+    asToastOff:      'Bestand losgekoppeld. Het bestand zelf is niet gewijzigd.',
+    asToastFail:     (m) => `Automatisch opslaan mislukt: ${m}`,
+    asToastBadFile:  'Dit bestand is geen KM Tracker-back-up.',
+    asToastClearKept:'Alles gewist. Je back-upbestand is losgekoppeld en niet gewijzigd.',
+    asConfirmLoad:   (l, f) => `Deze browser heeft ${l} ritten, je back-upbestand ${f}. Gegevens uit het bestand laden?\n\nOK: bestand laden\nAnnuleren: bestand overschrijven met deze browser`,
     bbEmptyTitle:    'Geen gegevens gevonden',
-    bbEmptySub:      'Was je data gewist? Herstel het uit je databestand of JSON-back-up.',
-    bbPausedTitle:   'Autosave gepauzeerd',
-    bbPausedSub:     (f) => `Klik op Hervatten om weer op te slaan in ${f}.`,
-    bbNoBackupTitle: 'Je data staat alleen in deze browser',
-    bbNoBackupSub:   (b) => `Laatste back-up: ${b}. Browserdata wissen = alles kwijt. Zet autosave aan naar een bestand in OneDrive.`,
-    bbNoBackupSubDl: (b) => `Laatste back-up: ${b}. Browserdata wissen = alles kwijt. Download een back-up.`,
+    bbEmptySub:      'Zijn je gegevens gewist? Zet ze terug uit je back-upbestand.',
+    bbPausedTitle:   'Automatisch opslaan staat stil',
+    bbPausedSub:     (f) => `Geef de browser toestemming om weer op te slaan in ${f}.`,
+    bbNoBackupTitle: 'Je gegevens staan alleen in deze browser',
+    bbNoBackupSub:   (b) => `Laatste back-up: ${b}. Wis je je browsergegevens, dan ben je alles kwijt. Sla automatisch op in een bestand in OneDrive.`,
+    bbNoBackupSubDl: (b) => `Laatste back-up: ${b}. Wis je je browsergegevens, dan ben je alles kwijt. Download een back-up.`,
   },
   en: {
-    pageTitle:        'Mileage Tracker',
-    headerTitle:      'Mileage <span class="highlight">Tracker</span>',
-    headerSubtitle:   'Business and private mileage administration',
-    infoBtnTitle:     'How does it work?',
-    langToggle:       'NL',
-    // modal
-    modalTitle:       'How to use',
-    modalSubtitle:    'Export CSV from IBS',
+    locale: 'en-GB',
+    pageTitle: 'KM Tracker',
+    appName: 'KM Tracker',
+    langToggle: 'NL',
+    checkUpdate: 'Check for a new version',
+    helpTitle: 'How to export your trips from IBS',
+    help: 'IBS export',
+    close: 'Close',
+    modalTitle: 'Export trips from IBS',
+    modalSubtitle: 'How to get your business trips into this app.',
     modalSteps: [
-      'Go to <strong>Submit Expenses → KM &amp; HW</strong> in IBS',
-      'Go to <strong>Reports</strong>',
-      'Select all the reports you want to export',
-      'Click the <strong>Export</strong> button at the top (next to the trash icon)',
-      'Drag and drop the downloaded <strong>.CSV</strong> file into the upload box in this tool',
+      'In IBS, go to <strong>Submit Expenses → KM &amp; HW</strong>.',
+      'Open <strong>Reports</strong>.',
+      'Tick the reports you want to export.',
+      'Click <strong>Export</strong> at the top, next to the bin icon.',
+      'Drag the downloaded <strong>.csv</strong> file onto the box under Business trips.',
     ],
     modalClose: 'Close',
-    // sections
-    lblSettings:  'Settings',
-    lblDashboard: 'Dashboard',
-    lblUpload:    'Upload file',
-    lblTrips:     'Trip log',
-    // form
-    lblLeaseStart: 'Lease start date',
-    lblLeaseEnd:   'Lease end date',
-    lblTotalKm:    'Current odometer reading',
-    totalKmPlaceholder: 'e.g. 24500',
-    btnClearAll:   'Clear all',
-    // stats labels
-    lblDays:      'Days elapsed',
-    lblBudget:    'Private budget up to today',
-    lblBudgetSub: 'km allowed (41/day)',
-    lblBusiness:  'Business km registered',
-    lblPrivate:   'Actual private km',
-    lblFiscal:    'Private km remaining until 30 Sep',
-    lblLeaseRem:  'Private km remaining until lease end',
-    lblDailyAllowance: 'Private km/day left',
-    lblRemain:    'Remaining lease days',
-    lblProgress:  'Actual private km vs. budget',
-    // hero
-    heroEyebrow: 'Private km vs. budget up to today',
-    heroIdle:    'Enter your odometer reading and lease dates to get started',
-    heroUnder:   (n) => `UNDER budget — ${n} km remaining`,
-    heroOver:    (n) => `OVER budget — ${n} km too many private km`,
-    // dynamic stat subs
-    daysSub:        (total) => `of ${total} lease days`,
-    daysSubEmpty:   'set lease start date',
-    businessSub:    (n) => `${n} trip${n !== 1 ? 's' : ''}`,
-    privateSubDef:  'total km − business',
-    privateUnder:   (n) => `${n} km under budget`,
-    privateOver:    (n) => `${n} km over budget`,
-    privateEmpty:   'enter odometer reading',
-    fiscalAvail:    (d) => `available until ${d}`,
-    fiscalShort:    (d) => `km deficit until ${d}`,
-    fiscalEmpty:    (d) => d ? `until ${d}` : 'fiscal year',
-    leaseRemAvail:  'available until lease end',
-    leaseRemShort:  'km deficit until lease end',
-    leaseRemEmpty:  'set end date',
-    dailyAllowanceSub: 'until lease end',
-    dailyAllowanceEasy: 'room above daily budget',
-    dailyAllowanceTight: 'below daily budget',
-    dailyAllowanceOver: (n) => `${n} km deficit now`,
-    dailyAllowanceEmpty: 'set end date and odometer',
-    remainSub:      'until lease end',
-    remainWarning:  'almost up!',
-    remainCaution:  'less than 3 months',
-    remainEmpty:    'set end date',
-    // upload
-    uploadDesc:  'Upload a CSV or Excel file with columns <strong style="color:var(--text)">Date</strong> and <strong style="color:var(--text)">Distance</strong>. Trips outside the lease period are automatically ignored.',
-    uploadClick: 'Click or drag a file here',
-    // table
-    thDate:      'Date',
-    thKm:        'Km',
-    emptyTrips:  'No trips registered yet',
-    btnDeleteAll:'Delete all',
-    btnDelete:   'Delete',
-    // toasts
-    toastDeleted:    'Trip deleted.',
-    toastNoTrips:    'No trips.',
+    signSetupPlate: 'Still to fill in',
+    signSetupTitle: 'Enter your lease details',
+    signSetupBody: 'With your lease start date and current odometer reading, this shows whether you stay within your private budget of 41 km a day.',
+    signSetupBtn: 'Enter lease details',
+    signOverPlate: 'Over your private budget',
+    signUnderPlate: 'Within your private budget',
+    signOverWhat: (d) => `too many private km since ${d}`,
+    signUnderWhat: (d) => `private km left over since ${d}`,
+    signPenaltyNow: 'Penalty if settled today',
+    signPerDay: (d) => `Private km a day possible until ${d}`,
+    signPerDayNone: (d) => `Private km a day possible until ${d}`,
+    signFiscal: (d) => `Still free until ${d}`,
+    signFiscalShort: (d) => `Shortfall until ${d}`,
+    signBasis: (km) => `Based on odometer reading ${km}.`,
+    signUpdateKm: 'Update odometer reading',
+    kmUnit: 'km',
+    roadToday: 'Today',
+    roadYears: (k) => `${k} year${k === 1 ? '' : 's'}`,
+    roadYou: 'Your private km',
+    roadCaption: (u, t) => `You have used ${u}% of the private budget for the whole lease, while ${t}% of the lease period has passed.`,
+    roadAria: (u, t) => `Lease period as a road: ${t}% of the time has passed, ${u}% of the private budget is used.`,
+    hNow: 'Where you stand',
+    ldDays: 'Lease days passed',
+    ldDaysOf: (n) => `of ${n}`,
+    ldBudget: 'Private budget to date',
+    ldBudgetNote: '41 km a day',
+    ldBusiness: 'Business km registered',
+    ldTrips: (n) => `${n} trip${n === 1 ? '' : 's'}`,
+    ldPrivate: 'Private km driven',
+    ldPrivateNote: 'odometer minus business',
+    ldLeft: 'Private km left until lease end',
+    ldLeftShort: 'Private shortfall until lease end',
+    ldRemain: 'Lease days to go',
+    ldEmpty: 'Enter your lease details to see this overview.',
+    hForecast: 'If you keep this pace',
+    fcPace: 'Private km a day so far',
+    fcPaceNote: 'budget 41 km',
+    fcEnd: 'Private km at lease end',
+    fcEndNote: (b) => `budget ${b} km`,
+    fcDiff: 'Difference from budget',
+    fcOver: 'over',
+    fcUnder: 'left',
+    fcPenalty: 'Penalty at settlement',
+    fcPenaltyNote: '€0.10 per km over',
+    forecastEmpty: 'Also enter your lease end date to see the forecast.',
+    actFix: (n) => `Drive <strong>${n} fewer private km a day</strong> on average from now on to finish the lease without a penalty.`,
+    actOk: (n) => `At this pace you keep <strong>${n} km</strong> of private budget. No penalty expected.`,
+    actAvg: (km, b) => `You drive <strong>${km} private km a month</strong> on average. Your budget is about ${b} km.`,
+    actBusiest: (m, km) => `Your busiest month was <strong>${m}</strong>, with ${km} private km.`,
+    hMonthly: 'Private km per month',
+    monthlySub: 'Km driven according to your odometer, minus your business trips.',
+    rangeLabel: 'Period',
+    rangeNow: 'To date',
+    rangeAll: 'Whole lease',
+    showTable: 'Show as table',
+    hideTable: 'Hide table',
+    hCumulative: 'Running total since your lease started',
+    barAria: 'Bar chart of private km per month with the monthly budget as a reference line. The table holds the same figures.',
+    lineAria: 'Line chart of running private km against the budget. The table holds the same figures.',
+    chartEmpty: 'No data for this period yet',
+    chartPrivate: 'Private km',
+    chartProjected: 'Forecast',
+    chartBudget: 'Budget',
+    chartBudgetMonth: 'Budget per month',
+    chartBudgetRef: (n) => `Budget ${n}`,
+    chartBusiness: 'Business',
+    chartSoFar: (d) => `up to ${d}`,
+    chartEstimate: 'Estimated from the average',
+    chartFromReadings: 'From your odometer readings',
+    chartNow: 'Now',
+    thMonth: 'Month',
+    thBusiness: 'Business',
+    thPrivate: 'Private',
+    thBudget: 'Budget',
+    thDiff: 'Difference',
+    thCumPrivate: 'Private running total',
+    thSource: 'Source',
+    srcReadings: 'readings',
+    srcEstimate: 'estimated',
+    diffOver: (n) => `${n} over`,
+    diffUnder: (n) => `${n} left`,
+    total: 'Total',
+    hTrips: 'Business trips',
+    tripCount: (n, km) => n ? `${n} trip${n === 1 ? '' : 's'}, ${km} km in total` : 'No trips yet',
+    exportCsv: 'Export as CSV',
+    dropText: 'Drop your IBS export here to add trips.',
+    dropHint: 'CSV or Excel with the columns <strong>Date</strong> and <strong>Distance</strong>. Trips outside your lease period are skipped.',
+    chooseFile: 'Choose file',
+    howExport: 'How to export from IBS',
+    emptyTrips: 'No trips yet. Import your IBS export above.',
+    tripsInMonth: (n) => `${n} trip${n === 1 ? '' : 's'}`,
+    deleteTripAria: (d) => `Delete trip of ${d}`,
+    hReadings: 'Odometer readings',
+    readingsSub: 'Note your odometer reading at the end of each month, so the monthly overview uses real figures instead of averages.',
+    lblReadingDate: 'Date',
+    lblReadingKm: 'Odometer',
+    kmPlaceholder: 'e.g. 31181',
+    btnAddReading: 'Save reading',
+    readingsEmpty: 'No readings noted yet.',
+    deleteReadingAria: (d) => `Delete reading of ${d}`,
+    toastReadingAdded: 'Reading saved.',
+    toastReadingExists: 'There is already a reading for this date.',
+    toastReadingInvalid: 'Enter a date and an odometer reading.',
+    readingReminderTitle: 'Note your odometer reading',
+    readingReminderSub: 'The month is nearly over. A reading per month keeps the monthly overview exact.',
+    readingReminderBtn: 'Note reading',
+    hSettings: 'Lease details and backup',
+    lblLeaseStart: 'Lease start',
+    lblLeaseEnd: 'Lease end',
+    lblTotalKm: 'Current odometer reading',
+    totalKmHint: 'As shown on your car’s dashboard.',
+    hBackup: 'Backup',
+    exportJson: 'Download backup',
+    importJson: 'Restore backup',
+    dangerText: 'Starting over wipes the data in this browser. Your backup file stays.',
+    btnDeleteAll: 'Delete all trips',
+    btnClearAll: 'Clear everything',
+    footer: 'Your data stays on this device. Nothing is sent to a server.',
+    toastDeleted: 'Trip deleted.',
+    toastNoTrips: 'There are no trips.',
     toastAllDeleted: 'All trips deleted.',
-    toastCleared:    'All data cleared.',
-    confirmDeleteAll:(n) => `Delete all ${n} trips?`,
-    confirmClearAll: 'Clear all data (trips + settings)?',
+    toastCleared: 'Everything cleared.',
+    confirmDeleteAll: (n) => `Delete all ${n} trips?`,
+    confirmClearAll: 'Clear everything? Trips, readings and lease details in this browser are deleted.',
     importResult: (added, oor, skip) => {
-      let m = `${added} trip${added !== 1 ? 's' : ''} imported.`;
-      if (oor)  m += ` ${oor} outside lease period.`;
-      if (skip) m += ` ${skip} skipped.`;
+      let m = `${added} trip${added !== 1 ? 's' : ''} added.`;
+      if (oor)  m += ` ${oor} outside your lease period skipped.`;
+      if (skip) m += ` ${skip} rows without a valid date or distance skipped.`;
       return m;
     },
-    uploadBadType: 'Unsupported file type. Use .csv, .xlsx or .xls.',
-    uploadEmpty:   'File is empty.',
-    uploadBadCols: (hdr) => `Columns not recognized (${hdr.join(', ')}). Expected: "Date" and "Distance".`,
-    uploadReadErr: (msg) => `Could not read file: ${msg}`,
-    // charts
-    chartEmpty:       'No data for this period',
-    chartActual:      'Actual',
-    chartPrivate:     'Private km',
-    chartBudget:      'Budget (41/day)',
-    chartProjected:   'Projected',
-    chartUnderBudget: 'Under budget',
-    chartOverBudget:  'Over budget',
-    // monthly
-    lblMonthly:     'Monthly overview',
-    lblBarChart:    'Estimated private km per month',
-    lblLineChart:   'Cumulative private km vs budget',
-    periodAll:      'All',
-    // forecast
-    lblForecast:    'End of lease forecast',
-    forecastEmpty:  'Set lease start and end dates to see the forecast.',
-    forecastPace:   'Avg. private km/day',
-    forecastPaceKm: 'budget: 41 km/day',
-    forecastBusiness: 'Projected private km',
-    forecastAtLeaseEnd: 'at lease end',
-    forecastMargin: 'Projected private margin',
-    forecastPrivateBudget: (b) => `budget: ${b} km`,
-    forecastPenalty: 'Expected penalty',
-    forecastPenaltyRate: '€ 0.10 per excess km',
-    // json backup
-    jsonImportOk:   (n) => `${n} trips restored from backup.`,
-    jsonImportErr:  (msg) => `Import error: ${msg}`,
-    // insights
-    lblInsights:    'Insights',
-    insightsEmpty:     'Add trips to see insights.',
-    insightAvg:        (km) => `Average of <strong>${km} private km</strong> per month.`,
-    insightBusiest:    (m, km) => `Month with most private km: <strong>${m}</strong> with <strong>${km} km</strong>.`,
-    insightPrivatePace:(n) => `Your avg. private km/day is <strong>${n} km</strong> (budget: <strong>41 km</strong>).`,
-    insightOver:       (km, pen) => `At this pace you'll end the lease <strong>${km} km over</strong> on private km. Expected penalty: <strong>${pen}</strong>.`,
-    insightUnder:      (km) => `At this pace you'll end the lease <strong>${km} km under</strong> budget — no penalty expected.`,
-    insightFix:        (n) => `To avoid a penalty you need to drive <strong>${n} fewer private km/day</strong>.`,
-    locale: 'en-US',
-    // update banner
-    updateTitle:     'New version available',
-    updateSub:       (v) => `version ${v} has been released`,
-    updateDownload:  'Download',
-    updateDismiss:   '✕',
-    // readings section
-    lblReadings:        'Odometer log',
-    lblReadingDate:     'Date',
-    lblReadingKm:       'Odometer reading',
-    btnAddReading:      '+ Add',
-    thReadingDate:      'Date',
-    thReadingKm:        'Odometer reading',
-    readingsEmpty:      'No readings entered yet',
-    readingKmPlaceholder: 'e.g. 24500',
-    toastReadingAdded:  'Reading saved.',
-    toastReadingExists: 'A reading for this date already exists.',
-    toastReadingInvalid:'Please enter a valid date and odometer reading.',
-    // reminder banner
-    readingReminderTitle: 'Enter odometer reading',
-    readingReminderSub:   'End of month is near — enter your odometer reading for an accurate overview',
-    readingReminderBtn:   'Enter',
-    // autosave / backup
-    asUnsupported:   (b) => `Autosave to a file only works in Edge and Chrome. Last backup: <strong>${b}</strong>`,
-    asOff:           (b) => `Autosave off: your data only lives in this browser. Last backup: <strong>${b}</strong>`,
-    asConnected:     (f, t) => `Autosave on → <strong>${f}</strong>${t ? ` · saved ${t}` : ''}`,
-    asPaused:        (f) => `Autosave paused: the browser needs permission again for <strong>${f}</strong>`,
-    asError:         (m) => `Saving to file failed: <strong>${m}</strong>`,
+    uploadBadType: 'This file type is not supported. Use .csv, .xlsx or .xls.',
+    uploadEmpty: 'The file has no trips.',
+    uploadBadCols: (hdr) => `The columns ${hdr.join(', ')} were not recognised. The file needs the columns Date and Distance.`,
+    uploadReadErr: (msg) => `The file can't be read: ${msg}`,
+    jsonImportOk: (n) => `Backup restored with ${n} trips.`,
+    jsonImportErr: (msg) => `Backup not restored: ${msg}`,
+    updateTitle: 'A new version is available',
+    updateSub: (v) => `Version ${v} is ready.`,
+    updateDownload: 'Download',
+    updateLatest: (v) => `You have the latest version (${v}).`,
+    updateFail: 'Checking for a new version is not possible right now.',
+    asUnsupported:   (b) => `Saving to a file automatically only works in Edge and Chrome. Last backup: <strong>${b}</strong>.`,
+    asOff:           (b) => `Your data only lives in this browser. Last backup: <strong>${b}</strong>.`,
+    asConnected:     (f, t) => `Every change is saved to <strong>${f}</strong>${t ? `, last at ${t}` : ''}.`,
+    asPaused:        (f) => `Saving to <strong>${f}</strong> is paused until you give the browser permission again.`,
+    asError:         (m) => `Saving to the file failed: <strong>${m}</strong>`,
     asNever:         'never',
     asToday:         'today',
     asDaysAgo:       (n) => n === 1 ? 'yesterday' : `${n} days ago`,
-    asBtnSetup:      'Set up autosave',
-    asBtnOpen:       'Open data file',
-    asBtnResume:     'Resume',
-    asBtnDisconnect: 'Disconnect',
+    asBtnSetup:      'Set up automatic saving',
+    asBtnOpen:       'Open backup file',
+    asBtnResume:     'Resume saving',
+    asBtnDisconnect: 'Disconnect file',
     asBtnDownload:   'Download backup',
-    asToastOn:       (f) => `Autosave on: every change is saved to ${f}.`,
-    asToastLoaded:   (n) => `Data loaded from file (${n} trips).`,
-    asToastOff:      'Autosave disconnected. The file itself was not changed.',
-    asToastFail:     (m) => `Autosave failed: ${m}`,
-    asToastBadFile:  'This file is not a valid KM Tracker backup.',
-    asToastClearKept:'Autosave disconnected; your data file was kept.',
-    asConfirmLoad:   (l, f) => `This browser has ${l} trips, your data file has ${f}. Load the data from the file?\n\nOK = load file · Cancel = overwrite file with this browser`,
+    asToastOn:       (f) => `Automatic saving is on. Changes go to ${f}.`,
+    asToastLoaded:   (n) => `Data loaded from your backup file (${n} trips).`,
+    asToastOff:      'File disconnected. The file itself was not changed.',
+    asToastFail:     (m) => `Automatic saving failed: ${m}`,
+    asToastBadFile:  'This file is not a KM Tracker backup.',
+    asToastClearKept:'Everything cleared. Your backup file was disconnected and not changed.',
+    asConfirmLoad:   (l, f) => `This browser has ${l} trips, your backup file has ${f}. Load the data from the file?\n\nOK: load file\nCancel: overwrite the file with this browser`,
     bbEmptyTitle:    'No data found',
-    bbEmptySub:      'Was your data wiped? Restore it from your data file or JSON backup.',
-    bbPausedTitle:   'Autosave paused',
-    bbPausedSub:     (f) => `Click Resume to keep saving to ${f}.`,
+    bbEmptySub:      'Was your data wiped? Restore it from your backup file.',
+    bbPausedTitle:   'Automatic saving is paused',
+    bbPausedSub:     (f) => `Give the browser permission to save to ${f} again.`,
     bbNoBackupTitle: 'Your data only lives in this browser',
-    bbNoBackupSub:   (b) => `Last backup: ${b}. Clearing browser data = everything gone. Turn on autosave to a file in OneDrive.`,
-    bbNoBackupSubDl: (b) => `Last backup: ${b}. Clearing browser data = everything gone. Download a backup.`,
+    bbNoBackupSub:   (b) => `Last backup: ${b}. If you clear your browser data, everything is gone. Save automatically to a file in OneDrive.`,
+    bbNoBackupSubDl: (b) => `Last backup: ${b}. If you clear your browser data, everything is gone. Download a backup.`,
   }
 };
+
 
 function T(key, ...args) {
   const val = TRANSLATIONS[lang][key];
@@ -1404,69 +907,6 @@ function toggleLang() {
   render();
 }
 
-function applyTranslations() {
-  const tx = TRANSLATIONS[lang];
-  document.title = tx.pageTitle;
-  document.getElementById('headerTitle').innerHTML    = tx.headerTitle;
-  document.getElementById('headerSubtitle').textContent = tx.headerSubtitle;
-  document.getElementById('langSwitch').textContent   = tx.langToggle;
-  document.getElementById('infoBtnTitle').title       = tx.infoBtnTitle;
-  // modal
-  document.getElementById('modalTitle').textContent    = tx.modalTitle;
-  document.getElementById('modalSubtitle').textContent = tx.modalSubtitle;
-  document.getElementById('modalCloseBtn').textContent = tx.modalClose;
-  renderModalSteps();
-  // sections
-  document.getElementById('lblSettings').textContent  = tx.lblSettings;
-  document.getElementById('lblDashboard').textContent = tx.lblDashboard;
-  document.getElementById('lblUpload').textContent    = tx.lblUpload;
-  document.getElementById('lblTrips').textContent     = tx.lblTrips;
-  // form
-  document.getElementById('lblLeaseStart').textContent = tx.lblLeaseStart;
-  document.getElementById('lblLeaseEnd').textContent   = tx.lblLeaseEnd;
-  document.getElementById('lblTotalKm').textContent    = tx.lblTotalKm;
-  document.getElementById('totalKm').placeholder       = tx.totalKmPlaceholder;
-  document.getElementById('btnClearAll').textContent   = tx.btnClearAll;
-  // stat labels
-  document.getElementById('lblDays').textContent     = tx.lblDays;
-  document.getElementById('lblBudget').textContent   = tx.lblBudget;
-  document.getElementById('lblBudgetSub').textContent= tx.lblBudgetSub;
-  document.getElementById('lblBusiness').textContent = tx.lblBusiness;
-  document.getElementById('lblPrivate').textContent  = tx.lblPrivate;
-  document.getElementById('lblFiscal').textContent   = tx.lblFiscal;
-  document.getElementById('lblLeaseRem').textContent = tx.lblLeaseRem;
-  document.getElementById('lblDailyAllowance').textContent = tx.lblDailyAllowance;
-  document.getElementById('lblRemain').textContent   = tx.lblRemain;
-  document.getElementById('lblProgress').textContent = tx.lblProgress;
-  // hero eyebrow
-  document.getElementById('heroEyebrow').textContent = tx.heroEyebrow;
-  // upload
-  document.getElementById('uploadDesc').innerHTML     = tx.uploadDesc;
-  document.getElementById('uploadClickText').textContent = tx.uploadClick;
-  // table
-  document.getElementById('thDate').textContent     = tx.thDate;
-  document.getElementById('thKm').textContent       = tx.thKm;
-  document.getElementById('btnDeleteAll').textContent = tx.btnDeleteAll;
-  // new sections
-  document.getElementById('lblMonthly').textContent   = tx.lblMonthly;
-  document.getElementById('lblBarChart').textContent  = tx.lblBarChart;
-  document.getElementById('lblLineChart').textContent = tx.lblLineChart;
-  document.getElementById('btnPeriodAll').textContent = tx.periodAll;
-  document.getElementById('lblForecast').textContent  = tx.lblForecast;
-  document.getElementById('lblInsights').textContent  = tx.lblInsights;
-  // readings section
-  document.getElementById('lblReadings').textContent       = tx.lblReadings;
-  document.getElementById('lblReadingDate').textContent    = tx.lblReadingDate;
-  document.getElementById('lblReadingKm').textContent      = tx.lblReadingKm;
-  document.getElementById('btnAddReading').textContent     = tx.btnAddReading;
-  document.getElementById('thReadingDate').textContent     = tx.thReadingDate;
-  document.getElementById('thReadingKm').textContent       = tx.thReadingKm;
-  document.getElementById('readingKm').placeholder         = tx.readingKmPlaceholder;
-  // reminder banner
-  document.getElementById('readingReminderTitle').textContent = tx.readingReminderTitle;
-  document.getElementById('readingReminderSub').textContent   = tx.readingReminderSub;
-  document.getElementById('readingReminderBtn').textContent   = tx.readingReminderBtn;
-}
 
 function renderModalSteps() {
   const steps = TRANSLATIONS[lang].modalSteps;
@@ -1516,16 +956,16 @@ function calcStats() {
 
   if (settings.leaseStart) {
     const st = new Date(settings.leaseStart); st.setHours(0,0,0,0);
-    s.elapsedDays = Math.max(0, Math.floor((today - st) / 86400000) + 1);
+    s.elapsedDays = Math.max(0, Math.round((today - st) / 86400000) + 1);
   }
   if (settings.leaseEnd) {
     const en = new Date(settings.leaseEnd); en.setHours(0,0,0,0);
-    s.remainDays = Math.max(0, Math.floor((en - today) / 86400000));
+    s.remainDays = Math.max(0, Math.round((en - today) / 86400000));
   }
   if (settings.leaseStart && settings.leaseEnd) {
     const st = new Date(settings.leaseStart); st.setHours(0,0,0,0);
     const en = new Date(settings.leaseEnd);   en.setHours(0,0,0,0);
-    s.totalLeaseDays = Math.max(0, Math.floor((en - st) / 86400000) + 1);
+    s.totalLeaseDays = Math.max(0, Math.round((en - st) / 86400000) + 1);
   }
   if (s.elapsedDays !== null) s.privateBudget = DAILY_PRIVATE * s.elapsedDays;
   if (s.totalKm !== null) {
@@ -1538,8 +978,8 @@ function calcStats() {
   const fe = new Date(today.getFullYear(), 8, 30);
   if (fe < today) fe.setFullYear(fe.getFullYear() + 1);
   if (settings.leaseEnd) { const le = new Date(settings.leaseEnd); le.setHours(0,0,0,0); if (le < fe) fe.setTime(le.getTime()); }
-  s.daysToFiscalEnd  = Math.max(0, Math.floor((fe - today) / 86400000));
-  s.fiscalEndDisplay = fmtDate(fe.toISOString().slice(0,10));
+  s.daysToFiscalEnd  = Math.max(0, Math.round((fe - today) / 86400000));
+  s.fiscalEndDisplay = fmtDate(isoLocal(fe));
   if (s.privateVsBudget !== null) {
     s.privateRemainingFiscal = DAILY_PRIVATE * s.daysToFiscalEnd + s.privateVsBudget;
     if (s.remainDays !== null) {
@@ -1551,13 +991,7 @@ function calcStats() {
 }
 
 /* ─── Render ─── */
-function render() { renderHeader(); renderStats(); renderTable(); renderMonthly(); renderForecast(); renderInsights(); renderReadings(); renderAutosave(); }
 
-function renderHeader() {
-  const locale = T('locale');
-  document.getElementById('headerDate').textContent =
-    new Date().toLocaleDateString(locale, { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-}
 
 function fmt(n, abs) {
   if (n === null || n === undefined || isNaN(n)) return '—';
@@ -1569,161 +1003,7 @@ function fmtDate(iso) {
   return `${d}-${m}-${y}`;
 }
 
-function renderStats() {
-  const s = calcStats();
 
-  // Hero
-  const hero  = document.getElementById('heroCard');
-  const hVal  = document.getElementById('heroValue');
-  const hDesc = document.getElementById('heroDesc');
-  const hIcon = document.getElementById('heroIcon');
-  if (s.privateVsBudget !== null) {
-    const abs = Math.abs(Math.round(s.privateVsBudget));
-    const absStr = abs.toLocaleString(T('locale'));
-    hVal.innerHTML = `${absStr}<span class="unit">km</span>`;
-    if (s.privateVsBudget >= 0) {
-      hero.className = 'hero ok';
-      hDesc.textContent = T('heroUnder', absStr);
-      hIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
-    } else {
-      hero.className = 'hero over';
-      hDesc.textContent = T('heroOver', absStr);
-      hIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
-    }
-  } else {
-    hero.className = 'hero idle';
-    hVal.innerHTML = '—<span class="unit">km</span>';
-    hDesc.textContent = T('heroIdle');
-    hIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
-  }
-
-  // Days
-  document.getElementById('statDays').textContent = s.elapsedDays !== null ? fmt(s.elapsedDays) : '—';
-  document.getElementById('statDaysSub').textContent = s.totalLeaseDays
-    ? T('daysSub', fmt(s.totalLeaseDays))
-    : T('daysSubEmpty');
-
-  // Budget
-  document.getElementById('statBudget').textContent = s.privateBudget !== null ? fmt(s.privateBudget) : '—';
-
-  // Business
-  document.getElementById('statBusiness').textContent = fmt(s.businessKm);
-  document.getElementById('statBusinessSub').textContent = T('businessSub', getData().trips.length);
-
-  // Actual private
-  const pc = document.getElementById('statPrivateCard');
-  const pv = document.getElementById('statPrivate');
-  const ps = document.getElementById('statPrivateSub');
-  const pi = pc.querySelector('.indicator');
-  if (s.actualPrivate !== null) {
-    pv.textContent = fmt(s.actualPrivate);
-    if (s.privateVsBudget !== null) {
-      if (s.privateVsBudget >= 0) {
-        pi.className = 'indicator green'; pv.className = 'stat-val green';
-        ps.textContent = T('privateUnder', fmt(s.privateVsBudget));
-      } else {
-        pi.className = 'indicator red'; pv.className = 'stat-val red';
-        ps.textContent = T('privateOver', fmt(s.privateVsBudget, true));
-      }
-    } else { pi.className = 'indicator'; pv.className = 'stat-val'; ps.textContent = T('privateSubDef'); }
-  } else {
-    pi.className = 'indicator'; pv.className = 'stat-val'; pv.textContent = '—';
-    ps.textContent = s.totalKm === null ? T('privateEmpty') : T('privateSubDef');
-  }
-
-  // Fiscal
-  const fc = document.getElementById('statFiscalCard');
-  const fv = document.getElementById('statFiscal');
-  const fs = document.getElementById('statFiscalSub');
-  const fi = fc.querySelector('.indicator');
-  if (s.privateRemainingFiscal !== null) {
-    fv.textContent = fmt(s.privateRemainingFiscal, true);
-    if (s.privateRemainingFiscal >= 0) { fi.className='indicator yellow'; fv.className='stat-val'; fs.textContent=T('fiscalAvail', s.fiscalEndDisplay); }
-    else { fi.className='indicator red'; fv.className='stat-val red'; fs.textContent=T('fiscalShort', s.fiscalEndDisplay); }
-  } else { fv.textContent='—'; fv.className='stat-val'; fs.textContent=T('fiscalEmpty', s.fiscalEndDisplay); }
-
-  // Lease remaining
-  const lc = document.getElementById('statLeaseRemCard');
-  const lv = document.getElementById('statLeaseRem');
-  const ls = document.getElementById('statLeaseRemSub');
-  const li = lc.querySelector('.indicator');
-  if (s.privateRemainingLease !== null) {
-    lv.textContent = fmt(s.privateRemainingLease, true);
-    if (s.privateRemainingLease >= 0) { li.className='indicator yellow'; lv.className='stat-val'; ls.textContent=T('leaseRemAvail'); }
-    else { li.className='indicator red'; lv.className='stat-val red'; ls.textContent=T('leaseRemShort'); }
-  } else { lv.textContent='—'; lv.className='stat-val'; ls.textContent=T('leaseRemEmpty'); }
-
-  // Daily private allowance
-  const dac = document.getElementById('statDailyAllowanceCard');
-  const dav = document.getElementById('statDailyAllowance');
-  const das = document.getElementById('statDailyAllowanceSub');
-  const dai = dac.querySelector('.indicator');
-  if (s.privateAllowancePerDay !== null) {
-    if (s.privateAllowancePerDay < 0) {
-      dai.className = 'indicator red';
-      dav.className = 'stat-val red';
-      dav.textContent = '0';
-      das.textContent = T('dailyAllowanceOver', fmt(s.privateRemainingLease, true));
-    } else {
-      const roundedAllowance = Math.floor(s.privateAllowancePerDay);
-      dav.textContent = roundedAllowance.toLocaleString(T('locale'));
-      if (roundedAllowance >= DAILY_PRIVATE) {
-        dai.className = 'indicator green';
-        dav.className = 'stat-val green';
-        das.textContent = T('dailyAllowanceEasy');
-      } else {
-        dai.className = 'indicator amber';
-        dav.className = 'stat-val amber';
-        das.textContent = T('dailyAllowanceTight');
-      }
-    }
-  } else {
-    dai.className = 'indicator';
-    dav.className = 'stat-val';
-    dav.textContent = '—';
-    das.textContent = T('dailyAllowanceEmpty');
-  }
-
-  // Remain days
-  const rc = document.getElementById('statRemainCard');
-  const rv = document.getElementById('statRemain');
-  const rs = document.getElementById('statRemainSub');
-  const ri = rc.querySelector('.indicator');
-  if (s.remainDays !== null) {
-    rv.textContent = fmt(s.remainDays);
-    if      (s.remainDays < 30) { ri.className='indicator red';   rs.textContent=T('remainWarning'); }
-    else if (s.remainDays < 90) { ri.className='indicator amber'; rs.textContent=T('remainCaution'); }
-    else                         { ri.className='indicator';       rs.textContent=T('remainSub'); }
-  } else { ri.className='indicator'; rv.textContent='—'; rs.textContent=T('remainEmpty'); }
-
-  // Progress
-  const prog = document.getElementById('progressCard');
-  if (s.privateRatio !== null) {
-    prog.style.display = 'block';
-    const pct  = Math.min(s.privateRatio, 100);
-    const fill = document.getElementById('progressFill');
-    fill.style.width  = pct + '%';
-    fill.className    = 'progress-bar' + (s.privateRatio >= 100 ? ' danger' : s.privateRatio >= 80 ? ' warning' : '');
-    document.getElementById('progressLabel').textContent =
-      fmt(s.actualPrivate) + ' / ' + fmt(s.privateBudget) + ' km (' + Math.round(s.privateRatio) + '%)';
-  } else { prog.style.display = 'none'; }
-}
-
-function renderTable() {
-  const { trips } = getData();
-  document.getElementById('tripCount').textContent = trips.length ? `(${trips.length})` : '';
-  const tb = document.getElementById('tripTable');
-  if (!trips.length) {
-    tb.innerHTML = `<tr><td colspan="3" class="empty-row">${T('emptyTrips')}</td></tr>`;
-    return;
-  }
-  const sorted = [...trips].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  tb.innerHTML = sorted.map(t => `<tr>
-    <td>${fmtDate(t.date)}</td>
-    <td class="km">${parseFloat(t.km).toLocaleString(T('locale'), {minimumFractionDigits:0, maximumFractionDigits:1})} km</td>
-    <td style="text-align:right"><button class="btn btn-danger-outline btn-sm" onclick="deleteTrip('${t.id}')">${T('btnDelete')}</button></td>
-  </tr>`).join('');
-}
 
 /* ─── Actions ─── */
 function deleteTrip(id) {
@@ -1832,296 +1112,17 @@ function showUploadMsg(msg, type='success') {
 function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
 /* ─── Collapsible ─── */
-function toggleSection(bodyId) {
-  const body  = document.getElementById(bodyId);
-  const label = body.previousElementSibling;
-  const collapsed = body.classList.toggle('collapsed');
-  label.classList.toggle('collapsed', collapsed);
-}
 
 /* ─── Monthly Overview ─── */
-let monthlyPeriod = '6m';
 
-function setMonthlyPeriod(p) {
-  monthlyPeriod = p;
-  document.querySelectorAll('.time-btn').forEach(b => b.classList.toggle('active', b.dataset.period === p));
-  renderMonthly();
-}
 
 /* Returns interpolated odometer reading for a given YYYY-MM-DD date string.
    Uses linear interpolation between the two nearest readings.
    Returns null if no readings available. */
-function interpolateKm(dateStr, readings) {
-  if (!readings.length) return null;
-  const sorted = [...readings].sort((a, b) => a.date.localeCompare(b.date));
-  const exact = sorted.find(r => r.date === dateStr);
-  if (exact) return exact.km;
-  const before = [...sorted].reverse().find(r => r.date < dateStr);
-  const after  = sorted.find(r => r.date > dateStr);
-  if (!before && !after) return null;
-  if (!before) return after.km;
-  if (!after)  return before.km;
-  const t0 = new Date(before.date).getTime();
-  const t1 = new Date(after.date).getTime();
-  const t  = new Date(dateStr).getTime();
-  return before.km + (after.km - before.km) * (t - t0) / (t1 - t0);
-}
 
-function getMonthlyData(period) {
-  const { trips, settings, readings } = getData();
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const leaseStartD = settings.leaseStart ? new Date(settings.leaseStart) : null;
 
-  // Always start from lease start date
-  let startDate = leaseStartD ? new Date(leaseStartD) : new Date(today);
-  if (!leaseStartD) startDate.setFullYear(startDate.getFullYear() - 1);
-  startDate.setDate(1); startDate.setHours(0, 0, 0, 0);
 
-  // End = today + projection window
-  let endDate = new Date(today);
-  if      (period === '6m')  { endDate.setMonth(endDate.getMonth() + 6); }
-  else if (period === '12m') { endDate.setMonth(endDate.getMonth() + 12); }
-  else if (period === '48m') { endDate.setMonth(endDate.getMonth() + 48); }
-  endDate.setDate(1);
 
-  // Cap end at lease end if set
-  if (settings.leaseEnd) {
-    const le = new Date(settings.leaseEnd); le.setDate(1);
-    if (le < endDate) endDate = le;
-  }
-
-  // Fill months
-  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  const months = {};
-  const cur = new Date(startDate);
-  while (cur <= endDate) {
-    const key = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`;
-    const daysInMonth = new Date(cur.getFullYear(), cur.getMonth() + 1, 0).getDate();
-    const firstOfMonth = new Date(cur.getFullYear(), cur.getMonth(), 1);
-    months[key] = { business: 0, days: daysInMonth, isFuture: firstOfMonth > today, isCurrent: key === todayKey };
-    cur.setMonth(cur.getMonth() + 1);
-  }
-
-  // Aggregate actual trips
-  trips.forEach(t => {
-    if (!t.date) return;
-    const d = new Date(t.date); d.setHours(0, 0, 0, 0);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    if (key in months) months[key].business += parseFloat(t.km) || 0;
-  });
-
-  // Fallback rates (used when no bracketing readings available)
-  const rawTotal = parseFloat(settings.totalKm);
-  const hasTotal = !isNaN(rawTotal) && settings.totalKm !== '';
-  const elapsedD = leaseStartD ? Math.max(1, Math.floor((today - leaseStartD) / 86400000) + 1) : 1;
-  const totalBizKm = trips.reduce((s, t) => s + (parseFloat(t.km) || 0), 0);
-  const avgTotalPerDay = hasTotal ? rawTotal / elapsedD : null;
-  const avgPrivPerDay  = hasTotal ? (rawTotal - totalBizKm) / elapsedD : null;
-
-  const elapsedThisMonth = today.getDate();
-  const todayStr = today.toISOString().slice(0, 10);
-
-  return Object.entries(months)
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([key, { business, days, isFuture, isCurrent }]) => {
-      const [yr, mo] = key.split('-').map(Number);
-      const monthStart = new Date(yr, mo - 1, 1).toISOString().slice(0, 10);
-      const monthEnd   = isCurrent ? todayStr : new Date(yr, mo, 0).toISOString().slice(0, 10);
-      const budgetKm   = DAILY_PRIVATE * days;
-
-      // Try exact calculation via odometer readings
-      const kmStart = interpolateKm(monthStart, readings);
-      const kmEnd   = interpolateKm(monthEnd,   readings);
-      const hasExact = kmStart !== null && kmEnd !== null && !isFuture;
-
-      let privateKm = null, curPrivateKm = null, projPrivateKm = null;
-      let curBudgetKm = DAILY_PRIVATE * elapsedThisMonth;
-
-      if (hasExact) {
-        const driven = Math.max(0, kmEnd - kmStart);
-        if (isCurrent) {
-          curPrivateKm = Math.max(0, driven - business);
-        } else {
-          privateKm = Math.max(0, driven - business);
-        }
-      } else {
-        // Fallback to average rate
-        if (!isFuture && !isCurrent && avgTotalPerDay !== null)
-          privateKm = Math.max(0, avgTotalPerDay * days - business);
-        if (isCurrent && avgTotalPerDay !== null)
-          curPrivateKm = Math.max(0, avgTotalPerDay * elapsedThisMonth - business);
-      }
-
-      if (isFuture && avgPrivPerDay !== null)
-        projPrivateKm = Math.max(0, avgPrivPerDay * days);
-
-      return { key, business, days, budgetKm, curBudgetKm, privateKm, curPrivateKm, projPrivateKm, isFuture, isCurrent, hasExact };
-    });
-}
-
-function renderBarChart(data) {
-  const svg = document.getElementById('barChart');
-  const W = 820, H = 210;
-  const ml = 62, mr = 25, mt = 24, mb = 48;
-  const dw = W - ml - mr, dh = H - mt - mb;
-  const n = data.length;
-  if (!n) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" class="chart-empty" text-anchor="middle">${T('chartEmpty')}</text>`; return; }
-
-  // Collect all values for zoomed y-axis scale
-  const allVals = data.map(d => d.isFuture ? d.projPrivateKm : d.isCurrent ? d.curPrivateKm : d.privateKm).filter(v => v !== null);
-  if (!allVals.length) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" class="chart-empty" text-anchor="middle">${T('chartEmpty')}</text>`; return; }
-
-  const avgBudgetPerMonth = DAILY_PRIVATE * 30.44;
-  const minRaw = Math.min(...allVals, avgBudgetPerMonth);
-  const maxRaw = Math.max(...allVals, avgBudgetPerMonth);
-  const span = maxRaw - minRaw || 100;
-  const yMin = Math.max(0, Math.floor((minRaw - span * 0.15) / 100) * 100);
-  const yMax = Math.ceil((maxRaw + span * 0.08) / 100) * 100;
-  const yRange = yMax - yMin || 1;
-
-  const gap = dw / n;
-  const barW = Math.min(gap * 0.62, 44);
-  let out = '';
-
-  // Gridlines + Y labels
-  for (let i = 0; i <= 4; i++) {
-    const v = yMin + (i / 4) * yRange;
-    const y = mt + dh * (1 - i / 4);
-    out += `<line x1="${ml}" y1="${y.toFixed(1)}" x2="${W-mr}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
-    out += `<text x="${ml-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="chart-lbl">${Math.round(v)}</text>`;
-  }
-
-  // Budget reference line at 41/day × 30.44
-  const budgetLineY = (mt + dh - ((avgBudgetPerMonth - yMin) / yRange) * dh).toFixed(1);
-  out += `<line x1="${ml}" y1="${budgetLineY}" x2="${W-mr}" y2="${budgetLineY}" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="6,4" opacity=".6"/>`;
-  out += `<text x="${W-mr+3}" y="${(parseFloat(budgetLineY)+4).toFixed(1)}" class="chart-lbl" opacity=".7">41/d</text>`;
-
-  // Bars
-  data.forEach((d, i) => {
-    const { key, budgetKm, curBudgetKm, privateKm, curPrivateKm, projPrivateKm, isFuture, isCurrent } = d;
-    const val = isFuture ? projPrivateKm : isCurrent ? curPrivateKm : privateKm;
-    if (val === null) return;
-    const cx = ml + i * gap + gap / 2;
-    const barH = Math.max(((val - yMin) / yRange) * dh, 2);
-    const x = (cx - barW / 2).toFixed(1);
-    const y = (mt + dh - barH).toFixed(1);
-    const [yr, mo] = key.split('-');
-    const moLbl = new Date(+yr, +mo - 1, 1).toLocaleDateString(T('locale'), { month: 'short' });
-    const effectiveBudget = isCurrent ? curBudgetKm : budgetKm;
-    const fill    = isFuture ? '#5b9bd5' : isCurrent ? (val > effectiveBudget ? 'var(--amber)' : 'var(--green)') : (val > budgetKm ? 'var(--red)' : 'var(--green)');
-    const opacity = (isFuture || isCurrent) ? '.5' : '.8';
-    out += `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="3" fill="${fill}" opacity="${opacity}"/>`;
-    if (barH > 18) out += `<text x="${cx.toFixed(1)}" y="${(mt+dh-barH-5).toFixed(1)}" text-anchor="middle" class="chart-val">${Math.round(val)}</text>`;
-    out += `<text x="${cx.toFixed(1)}" y="${(mt+dh+16).toFixed(1)}" text-anchor="middle" class="chart-lbl">${moLbl}</text>`;
-    if (mo === '01' || i === 0) out += `<text x="${cx.toFixed(1)}" y="${(mt+dh+30).toFixed(1)}" text-anchor="middle" class="chart-lbl">${yr}</text>`;
-  });
-
-  // Legend
-  out += `<rect x="${ml}" y="${H-9}" width="10" height="10" rx="2" fill="var(--green)" opacity=".8"/>`;
-  out += `<text x="${ml+14}" y="${H-1}" class="legend-lbl">${T('chartUnderBudget')}</text>`;
-  out += `<rect x="${ml+120}" y="${H-9}" width="10" height="10" rx="2" fill="var(--red)" opacity=".8"/>`;
-  out += `<text x="${ml+134}" y="${H-1}" class="legend-lbl">${T('chartOverBudget')}</text>`;
-  out += `<rect x="${ml+230}" y="${H-9}" width="10" height="10" rx="2" fill="#5b9bd5" opacity=".35"/>`;
-  out += `<text x="${ml+244}" y="${H-1}" class="legend-lbl">${T('chartProjected')}</text>`;
-
-  out += `<line x1="${ml}" y1="${mt}" x2="${ml}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
-  out += `<line x1="${ml}" y1="${mt+dh}" x2="${W-mr}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
-  svg.innerHTML = out;
-}
-
-function renderLineChart(data) {
-  const svg = document.getElementById('lineChart');
-  const W = 820, H = 180;
-  const ml = 62, mr = 15, mt = 20, mb = 44;
-  const dw = W - ml - mr, dh = H - mt - mb;
-  const n = data.length;
-  if (!n) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" class="chart-empty" text-anchor="middle">${T('chartEmpty')}</text>`; return; }
-
-  // Build cumulative points, tracking actual vs projected separately
-  let cumPriv = 0, cumBudget = 0;
-  let lastActualIdx = -1;
-  const cumData = data.map(({ key, budgetKm, privateKm, projPrivateKm, isFuture }, i) => {
-    cumBudget += budgetKm;
-    const privVal = isFuture ? projPrivateKm : privateKm;
-    if (privVal !== null) cumPriv += privVal;
-    if (!isFuture && privateKm !== null) lastActualIdx = i;
-    return { key, cumPriv: privVal !== null ? cumPriv : null, cumBudget, isFuture };
-  });
-
-  // Scale including all projected values
-  const maxCumBudget = cumData[n-1].cumBudget;
-  const maxCumPriv = cumData.reduce((m, d) => d.cumPriv !== null ? Math.max(m, d.cumPriv) : m, 0);
-  const roundMax = Math.ceil(Math.max(maxCumBudget, maxCumPriv, 1) / 100) * 100;
-
-  const xOf = i => ml + (n > 1 ? (i / (n - 1)) * dw : dw / 2);
-  const yOf = v => Math.min(mt + dh, Math.max(mt, mt + dh - (v / roundMax) * dh));
-
-  let out = '';
-
-  // Gridlines + Y labels
-  for (let i = 0; i <= 4; i++) {
-    const y = mt + dh * (1 - i / 4);
-    out += `<line x1="${ml}" y1="${y.toFixed(1)}" x2="${W-mr}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
-    out += `<text x="${ml-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="chart-lbl">${Math.round((i/4)*roundMax)}</text>`;
-  }
-
-  // Budget line (amber, solid, through all months)
-  const budgetPts = cumData.map(({ cumBudget: v }, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
-  out += `<polyline points="${budgetPts}" fill="none" stroke="var(--amber)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>`;
-
-  // Actual private km line (solid green, up to lastActualIdx)
-  const actualPts = cumData
-    .map(({ cumPriv: v, isFuture }, i) => (!isFuture && v !== null) ? `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}` : null)
-    .filter(Boolean).join(' ');
-  if (actualPts) {
-    out += `<polyline points="${actualPts}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-    cumData.forEach(({ cumPriv: v, isFuture }, i) => {
-      if (!isFuture && v !== null) out += `<circle cx="${xOf(i).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="3" fill="var(--green)" stroke="var(--bg)" stroke-width="1.5"/>`;
-    });
-  }
-
-  // Projected line (dashed green, starting from last actual point)
-  if (lastActualIdx >= 0) {
-    const lastCum = cumData[lastActualIdx].cumPriv;
-    const projPts = [
-      `${xOf(lastActualIdx).toFixed(1)},${yOf(lastCum).toFixed(1)}`,
-      ...cumData
-        .map(({ cumPriv: v, isFuture }, i) => (isFuture && v !== null) ? `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}` : null)
-        .filter(Boolean)
-    ];
-    if (projPts.length > 1) {
-      out += `<polyline points="${projPts.join(' ')}" fill="none" stroke="var(--green)" stroke-width="2" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>`;
-    }
-  }
-
-  // X labels
-  const skip = Math.max(1, Math.ceil(n / 10));
-  cumData.forEach(({ key }, i) => {
-    if (i % skip !== 0 && i !== n - 1) return;
-    const [yr, mo] = key.split('-');
-    const lbl = new Date(+yr, +mo - 1, 1).toLocaleDateString(T('locale'), { month: 'short' });
-    out += `<text x="${xOf(i).toFixed(1)}" y="${(mt+dh+14).toFixed(1)}" text-anchor="middle" class="chart-lbl">${lbl}</text>`;
-    if (mo === '01' || i === 0) out += `<text x="${xOf(i).toFixed(1)}" y="${(mt+dh+28).toFixed(1)}" text-anchor="middle" class="chart-lbl">${yr}</text>`;
-  });
-
-  // Legend
-  out += `<circle cx="${ml}" cy="${H-8}" r="4" fill="var(--green)"/>`;
-  out += `<text x="${ml+9}" y="${H-4}" class="legend-lbl">${T('chartPrivate')}</text>`;
-  out += `<circle cx="${ml+120}" cy="${H-8}" r="4" fill="var(--amber)" opacity=".7"/>`;
-  out += `<text x="${ml+129}" y="${H-4}" class="legend-lbl">${T('chartBudget')}</text>`;
-  out += `<line x1="${ml+220}" y1="${H-8}" x2="${ml+236}" y2="${H-8}" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="4,3" opacity=".6"/>`;
-  out += `<text x="${ml+240}" y="${H-4}" class="legend-lbl">${T('chartProjected')}</text>`;
-
-  out += `<line x1="${ml}" y1="${mt}" x2="${ml}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
-  out += `<line x1="${ml}" y1="${mt+dh}" x2="${W-mr}" y2="${mt+dh}" stroke="rgba(255,255,255,.15)" stroke-width="1"/>`;
-  svg.innerHTML = out;
-}
-
-function renderMonthly() {
-  const data = getMonthlyData(monthlyPeriod);
-  renderBarChart(data);
-  renderLineChart(data);
-}
 
 /* ─── Forecast ─── */
 const PENALTY_RATE = 0.10;
@@ -2132,9 +1133,9 @@ function calcForecast() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const st = new Date(settings.leaseStart); st.setHours(0, 0, 0, 0);
   const en = new Date(settings.leaseEnd);   en.setHours(0, 0, 0, 0);
-  const elapsedDays    = Math.max(1, Math.floor((today - st) / 86400000) + 1);
-  const totalLeaseDays = Math.max(1, Math.floor((en - st) / 86400000) + 1);
-  const remainDays     = Math.max(0, Math.floor((en - today) / 86400000));
+  const elapsedDays    = Math.max(1, Math.round((today - st) / 86400000) + 1);
+  const totalLeaseDays = Math.max(1, Math.round((en - st) / 86400000) + 1);
+  const remainDays     = Math.max(0, Math.round((en - today) / 86400000));
   const businessKm     = trips.reduce((s, t) => s + (parseFloat(t.km) || 0), 0);
   const avgDailyBiz    = businessKm / elapsedDays;
   const projBizKm      = businessKm + avgDailyBiz * remainDays;
@@ -2152,98 +1153,8 @@ function calcForecast() {
   return { avgDailyBiz, avgDailyPriv, projBizKm, projPrivateKm, projVsBudget, projPenalty, totalBudget, elapsedDays, totalLeaseDays, remainDays, businessKm };
 }
 
-function renderForecast() {
-  const f = calcForecast();
-  const row = document.getElementById('forecastRow');
-  const locale = T('locale');
-  if (!f) {
-    row.innerHTML = `<div class="stat" style="grid-column:1/-1"><div style="font-size:13px;color:var(--text-dim);padding:4px 0">${T('forecastEmpty')}</div></div>`;
-    return;
-  }
-  const vb = f.projVsBudget, pen = f.projPenalty;
-  const vbColor  = vb  === null ? '' : vb  >= 0 ? 'green' : 'red';
-  const penColor = pen === null ? '' : pen === 0 ? 'green' : 'red';
-  const vbStr  = vb  === null ? '—' : `${vb >= 0 ? '+' : ''}${Math.round(vb).toLocaleString(locale)} km`;
-  const penStr = pen === null ? '—' : `€ ${pen.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const privPaceColor = f.avgDailyPriv !== null ? (f.avgDailyPriv <= DAILY_PRIVATE ? 'green' : 'red') : '';
-  row.innerHTML = `
-    <div class="stat"><div class="indicator ${privPaceColor}"></div>
-      <div class="stat-lbl">${T('forecastPace')}</div>
-      <div class="stat-val ${privPaceColor}">${f.avgDailyPriv !== null ? f.avgDailyPriv.toFixed(1) : '—'}</div>
-      <div class="stat-sub">${T('forecastPaceKm')}</div>
-    </div>
-    <div class="stat"><div class="indicator blue"></div>
-      <div class="stat-lbl">${T('forecastBusiness')}</div>
-      <div class="stat-val">${f.projPrivateKm !== null ? Math.round(f.projPrivateKm).toLocaleString(locale) : '—'}</div>
-      <div class="stat-sub">${T('forecastAtLeaseEnd')}</div>
-    </div>
-    <div class="stat"><div class="indicator ${vbColor}"></div>
-      <div class="stat-lbl">${T('forecastMargin')}</div>
-      <div class="stat-val ${vbColor}">${vbStr}</div>
-      <div class="stat-sub">${T('forecastPrivateBudget', Math.round(f.totalBudget).toLocaleString(locale))}</div>
-    </div>
-    <div class="stat"><div class="indicator ${penColor}"></div>
-      <div class="stat-lbl">${T('forecastPenalty')}</div>
-      <div class="stat-val ${penColor}">${penStr}</div>
-      <div class="stat-sub">${T('forecastPenaltyRate')}</div>
-    </div>`;
-}
 
 /* ─── Insights ─── */
-function renderInsights() {
-  const { trips } = getData();
-  const card = document.getElementById('insightsCard');
-  const locale = T('locale');
-  const f = calcForecast();
-  const insights = [];
-
-  if (trips.length > 0 && f && f.avgDailyPriv !== null) {
-    const actualMonths = getMonthlyData('48m').filter(d => !d.isFuture && d.privateKm !== null);
-    if (actualMonths.length > 0) {
-      const avg = actualMonths.reduce((s, d) => s + d.privateKm, 0) / actualMonths.length;
-      insights.push({ icon: 'blue', text: T('insightAvg', Math.round(avg).toLocaleString(locale)) });
-      const busiest = actualMonths.reduce((b, c) => c.privateKm > b.privateKm ? c : b, actualMonths[0]);
-      const [bY, bM] = busiest.key.split('-');
-      const bName = new Date(+bY, +bM-1, 1).toLocaleDateString(locale, { month:'long', year:'numeric' });
-      insights.push({ icon: 'amber', text: T('insightBusiest', bName, Math.round(busiest.privateKm).toLocaleString(locale)) });
-    }
-  }
-
-  if (f) {
-    if (f.avgDailyPriv !== null) {
-      const privIcon = f.avgDailyPriv <= DAILY_PRIVATE ? 'green' : 'red';
-      insights.push({ icon: privIcon, text: T('insightPrivatePace', f.avgDailyPriv.toFixed(1)) });
-    }
-    if (f.projVsBudget !== null) {
-      const over = f.projVsBudget < 0;
-      const penFmt = over ? `€ ${f.projPenalty.toLocaleString(locale, { minimumFractionDigits:2, maximumFractionDigits:2 })}` : null;
-      insights.push({
-        icon: over ? 'red' : 'green',
-        text: over
-          ? T('insightOver', Math.abs(Math.round(f.projVsBudget)).toLocaleString(locale), penFmt)
-          : T('insightUnder', Math.abs(Math.round(f.projVsBudget)).toLocaleString(locale))
-      });
-      if (over && f.remainDays > 0) {
-        const fewerPerDay = Math.ceil(Math.abs(f.projVsBudget) / f.remainDays);
-        insights.push({ icon: 'amber', text: T('insightFix', fewerPerDay.toLocaleString(locale)) });
-      }
-    }
-  }
-
-  if (!insights.length) {
-    card.innerHTML = `<div style="font-size:13px;color:var(--text-dim);text-align:center;padding:20px 0">${T('insightsEmpty')}</div>`;
-    return;
-  }
-  const icons = {
-    blue:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
-    green: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>`,
-    red:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
-    amber: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  };
-  card.innerHTML = `<div class="insight-list">${insights.map(ins =>
-    `<div class="insight-item"><div class="insight-icon ${ins.icon}">${icons[ins.icon]}</div><div class="insight-text">${ins.text}</div></div>`
-  ).join('')}</div>`;
-}
 
 /* ─── JSON backup ─── */
 function exportJson() {
@@ -2296,21 +1207,6 @@ function deleteReading(id) {
   render();
 }
 
-function renderReadings() {
-  const { readings } = getData();
-  const tbody = document.getElementById('readingsTableBody');
-  if (!readings.length) {
-    tbody.innerHTML = `<tr><td colspan="3" class="readings-empty">${T('readingsEmpty')}</td></tr>`;
-    return;
-  }
-  const sorted = [...readings].sort((a, b) => b.date.localeCompare(a.date));
-  tbody.innerHTML = sorted.map(r => `
-    <tr>
-      <td>${fmtDate(r.date)}</td>
-      <td class="rd-km">${r.km.toLocaleString(T('locale'))} km</td>
-      <td style="text-align:right"><button class="btn btn-danger-outline btn-sm" onclick="deleteReading('${r.id}')">${T('btnDelete')}</button></td>
-    </tr>`).join('');
-}
 
 /* ─── Reading reminder ─── */
 const READING_REMIND_KEY = 'km_reading_remind_dismiss';
@@ -2334,17 +1230,6 @@ function dismissReadingReminder() {
   document.getElementById('readingReminderBanner').classList.remove('visible');
 }
 
-function openReadingsSection() {
-  dismissReadingReminder();
-  const body = document.getElementById('sec-readings');
-  const label = body.previousElementSibling;
-  if (body.classList.contains('collapsed')) {
-    body.classList.remove('collapsed');
-    label.classList.remove('collapsed');
-  }
-  body.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.getElementById('readingDate').focus();
-}
 
 /* ─── Update check ─── */
 const UPDATE_DISMISS_KEY = 'km_update_dismissed';
@@ -2370,7 +1255,7 @@ async function manualCheckUpdate() {
   btn.classList.add('spinning');
   try {
     const res = await fetch(RAW_URL + '?_=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) { showToast(lang === 'nl' ? 'Kan update niet controleren.' : 'Could not check for updates.', 'error'); return; }
+    if (!res.ok) { showToast(T('updateFail'), 'error'); return; }
     const text = await res.text();
     const match = text.match(/const APP_VERSION\s*=\s*'([^']+)'/);
     if (!match) return;
@@ -2385,9 +1270,9 @@ async function manualCheckUpdate() {
       banner._remoteVersion = remoteVersion;
       banner.classList.add('visible');
     } else {
-      showToast(lang === 'nl' ? `Je hebt de nieuwste versie (v${APP_VERSION}).` : `You have the latest version (v${APP_VERSION}).`, 'success');
+      showToast(T('updateLatest', APP_VERSION), 'success');
     }
-  } catch { showToast(lang === 'nl' ? 'Kan update niet controleren.' : 'Could not check for updates.', 'error'); }
+  } catch { showToast(T('updateFail'), 'error'); }
   finally { btn.classList.remove('spinning'); }
 }
 
@@ -2679,6 +1564,536 @@ function dismissBackupBanner() {
   if (asState === 'off' || asState === 'unsupported') setBackupMeta({ snoozeUntil: Date.now() + 3 * 86400000 });
   document.getElementById('backupBanner').classList.remove('visible');
 }
+
+/* ─── i18n into the DOM ─── */
+function applyTranslations() {
+  document.documentElement.lang = lang;
+  document.title = T('pageTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = T(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = T(el.dataset.i18nHtml); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = T(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = T(el.dataset.i18nTitle); el.setAttribute('aria-label', T(el.dataset.i18nTitle)); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', T(el.dataset.i18nAria)); });
+  document.getElementById('langSwitch').textContent = T('langToggle');
+  document.getElementById('modalTitle').textContent = T('modalTitle');
+  document.getElementById('modalSubtitle').textContent = T('modalSubtitle');
+  document.getElementById('modalCloseBtn').textContent = T('modalClose');
+  document.getElementById('readingReminderTitle').textContent = T('readingReminderTitle');
+  document.getElementById('readingReminderSub').textContent = T('readingReminderSub');
+  document.getElementById('readingReminderBtn').textContent = T('readingReminderBtn');
+  document.getElementById('tableToggle').textContent = T(monthTableOpen ? 'hideTable' : 'showTable');
+  renderModalSteps();
+}
+
+/* ─── Small helpers ─── */
+const DAY_MS = 86400000;
+function isoLocal(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function parseIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function todayLocal() { const t = new Date(); t.setHours(0, 0, 0, 0); return t; }
+function daysBetween(a, b) { return Math.round((b - a) / DAY_MS); }
+function escHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function kmStr(n) { return `${fmt(n, true)} km`; }
+function eur(n, dec) { return n.toLocaleString(T('locale'), { style: 'currency', currency: 'EUR', minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+function monthName(d, opts) { return d.toLocaleDateString(T('locale'), opts || { month: 'long', year: 'numeric' }); }
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+function fmtTick(v) { return v >= 10000 ? `${Math.round(v / 1000)}K` : Math.round(v).toLocaleString(T('locale')); }
+const ICON_ALERT = '<svg class="status-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17.5" x2="12.01" y2="17.5"/></svg>';
+const ICON_OK = '<svg class="status-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="7.5 12.5 10.5 15.5 16.5 9"/></svg>';
+const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
+
+function focusSetting(id) {
+  const el = document.getElementById(id);
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => el.focus({ preventScroll: true }), 350);
+}
+
+/* ─── Render ─── */
+function render() {
+  renderHeader(); renderSign(); renderLedger(); renderForecast(); renderInsights();
+  renderMonthly(); renderTable(); renderReadings(); renderAutosave();
+}
+
+function renderHeader() {
+  document.getElementById('headerDate').textContent =
+    new Date().toLocaleDateString(T('locale'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/* The hero: a motorway distance sign. */
+function renderSign() {
+  const s = calcStats(); const { settings } = getData();
+  const body = document.getElementById('signBody');
+  if (s.privateVsBudget === null) {
+    const target = !settings.leaseStart ? 'leaseStart' : 'totalKm';
+    body.innerHTML = `
+      <span class="plate plate-neutral">${escHtml(T('signSetupPlate'))}</span>
+      <h1 class="sign-title" id="signHeading">${escHtml(T('signSetupTitle'))}</h1>
+      <p class="sign-lede">${escHtml(T('signSetupBody'))}</p>
+      <button class="btn btn-sign" onclick="focusSetting('${target}')">${escHtml(T('signSetupBtn'))}</button>`;
+    renderRoad(null);
+    return;
+  }
+  const over = s.privateVsBudget < 0;
+  const gap = Math.abs(s.privateVsBudget);
+  const since = fmtDate(settings.leaseStart);
+  const rows = [];
+  if (over) rows.push([T('signPenaltyNow'), eur(gap * PENALTY_RATE, 0), '']);
+  if (s.privateAllowancePerDay !== null) {
+    const perDay = Math.max(0, Math.floor(s.privateAllowancePerDay));
+    rows.push([T('signPerDay', fmtDate(settings.leaseEnd)), fmt(perDay), T('kmUnit')]);
+  }
+  if (s.privateRemainingFiscal !== null) {
+    rows.push([T(s.privateRemainingFiscal >= 0 ? 'signFiscal' : 'signFiscalShort', s.fiscalEndDisplay), fmt(s.privateRemainingFiscal, true), T('kmUnit')]);
+  }
+  body.innerHTML = `
+    <span class="plate ${over ? 'plate-over' : 'plate-under'}">${over ? ICON_ALERT : ICON_OK}${escHtml(T(over ? 'signOverPlate' : 'signUnderPlate'))}</span>
+    <h1 class="sign-head" id="signHeading">
+      <span class="sign-num">${fmt(gap, true)}<small>km</small></span>
+      <span class="sign-what">${escHtml(T(over ? 'signOverWhat' : 'signUnderWhat', '\u0000')).replace('\u0000', `<span class="nw">${escHtml(since)}</span>`)}</span>
+    </h1>
+    ${rows.length ? `<dl class="sign-rows">${rows.map(([l, v, u]) => `<div class="sign-row"><dt>${escHtml(l)}</dt><dd>${escHtml(v)}${u ? `<small>${escHtml(u)}</small>` : ''}</dd></div>`).join('')}</dl>` : ''}
+    <p class="sign-foot">${escHtml(T('signBasis', fmt(s.totalKm)))}<button class="btn-link" onclick="focusSetting('totalKm')">${escHtml(T('signUpdateKm'))}</button></p>`;
+  renderRoad(s);
+}
+
+/* The lease drawn as a road: the car sits at the share of the whole-lease private budget used,
+   the post at the share of the lease period passed. Car ahead of the post = over pace. */
+let roadAnimated = false;
+function renderRoad(s) {
+  const box = document.getElementById('road'), cap = document.getElementById('roadCaption');
+  if (!s || !s.totalLeaseDays || s.actualPrivate === null) { box.hidden = true; cap.textContent = ''; return; }
+  box.hidden = false;
+  const { settings } = getData();
+  const W = Math.max(300, box.clientWidth || 800), H = 112, pad = 14, roadY = 40, roadH = 30;
+  const x = p => pad + Math.max(0, Math.min(1, p)) * (W - 2 * pad);
+  const timeP = Math.min(1, s.elapsedDays / s.totalLeaseDays);
+  const usedP = s.actualPrivate / (DAILY_PRIVATE * s.totalLeaseDays);
+  const ahead = usedP > timeP;
+  const xt = x(timeP), xc = x(usedP);
+  const pct = p => Math.round(p * 100);
+
+  // anniversaries as hectometre-style posts
+  const ls = parseIso(settings.leaseStart), le = parseIso(settings.leaseEnd);
+  let posts = '';
+  for (let k = 1; k < 50; k++) {
+    const d = new Date(ls.getFullYear() + k, ls.getMonth(), ls.getDate());
+    if (d >= le) break;
+    const px = x(daysBetween(ls, d) / (s.totalLeaseDays - 1));
+    if (px < pad + 95 || px > W - pad - 95) continue;
+    posts += `<line x1="${px}" x2="${px}" y1="${roadY + roadH}" y2="${roadY + roadH + 8}" stroke="var(--ink-3)" stroke-width="2"/>
+      <text class="road-label" x="${px}" y="${roadY + roadH + 24}" text-anchor="middle">${escHtml(T('roadYears', k))}</text>`;
+  }
+  // labels above the road: keep apart when the car and the post are close
+  const close = Math.abs(xc - xt) < 130;
+  const tAnchor = close ? (ahead ? 'end' : 'start') : 'middle';
+  const cAnchor = close ? (ahead ? 'start' : 'end') : 'middle';
+  const clampAnchor = (px, a) => (px < pad + 60 ? 'start' : px > W - pad - 60 ? 'end' : a);
+  const tx = xt + (close ? (ahead ? -6 : 6) : 0), cx = xc + (close ? (ahead ? 6 : -6) : 0);
+  const carW = 40, carY = roadY + 5;
+  const startX = roadAnimated ? xc : x(0);
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escHtml(T('roadAria', pct(usedP), pct(timeP)))}">
+    <rect x="${pad}" y="${roadY}" width="${W - 2 * pad}" height="${roadH}" rx="6" fill="var(--asphalt)"/>
+    <line x1="${pad + 10}" x2="${W - pad - 10}" y1="${roadY + roadH / 2}" y2="${roadY + roadH / 2}" stroke="var(--lane)" stroke-width="2" stroke-dasharray="14 12" opacity=".8"/>
+    <rect x="${Math.min(xt, xc)}" y="${roadY + roadH - 5}" width="${Math.abs(xc - xt)}" height="5" fill="${ahead ? 'var(--over)' : 'var(--under)'}"/>
+    ${posts}
+    <text class="road-label" x="${pad}" y="${roadY + roadH + 24}">${escHtml(fmtDate(settings.leaseStart))}</text>
+    <text class="road-label" x="${W - pad}" y="${roadY + roadH + 24}" text-anchor="end">${escHtml(fmtDate(settings.leaseEnd))}</text>
+    <line x1="${xt}" x2="${xt}" y1="${roadY - 10}" y2="${roadY + roadH + 4}" stroke="var(--ink)" stroke-width="2"/>
+    <text class="road-label strong" x="${tx}" y="${roadY - 16}" text-anchor="${clampAnchor(xt, tAnchor)}">${escHtml(T('roadToday'))} ${pct(timeP)}%</text>
+    <text class="road-label strong" x="${cx}" y="${roadY - 16}" text-anchor="${clampAnchor(xc, cAnchor)}" fill="${ahead ? 'var(--over)' : 'var(--under)'}" style="fill:${ahead ? 'var(--over)' : 'var(--under)'}">${escHtml(T('roadYou'))} ${pct(usedP)}%</text>
+    <g class="road-car" id="roadCar" style="transform: translate(${startX - carW / 2}px, ${carY}px)">
+      <rect x="0" y="3" width="${carW}" height="14" rx="5" fill="var(--plate)"/>
+      <rect x="9" y="0" width="20" height="20" rx="5" fill="var(--plate)"/>
+      <rect x="12" y="3" width="6" height="14" rx="1.5" fill="#1B1B1B" opacity=".55"/>
+      <rect x="21" y="3" width="6" height="14" rx="1.5" fill="#1B1B1B" opacity=".55"/>
+    </g>
+  </svg>`;
+  cap.textContent = T('roadCaption', pct(usedP), pct(timeP));
+  if (!roadAnimated) {
+    roadAnimated = true;
+    const car = document.getElementById('roadCar');
+    requestAnimationFrame(() => requestAnimationFrame(() => { car.style.transform = `translate(${xc - carW / 2}px, ${carY}px)`; }));
+  }
+}
+
+function ledgerRow(label, value, note, cls) {
+  return `<div class="row ${cls || ''}"><dt>${escHtml(label)}</dt><dd><span class="v">${value}</span>${note ? `<span class="n">${escHtml(note)}</span>` : ''}</dd></div>`;
+}
+
+function renderLedger() {
+  const s = calcStats(); const { trips } = getData();
+  const el = document.getElementById('ledgerNow');
+  if (s.elapsedDays === null && s.totalKm === null && !trips.length) { el.innerHTML = `<p class="ledger-empty">${escHtml(T('ldEmpty'))}</p>`; return; }
+  const over = s.privateVsBudget !== null && s.privateVsBudget < 0;
+  let h = '';
+  h += ledgerRow(T('ldDays'), fmt(s.elapsedDays), s.totalLeaseDays ? T('ldDaysOf', fmt(s.totalLeaseDays)) : '');
+  h += ledgerRow(T('ldBudget'), s.privateBudget !== null ? kmStr(s.privateBudget) : '—', T('ldBudgetNote'));
+  h += ledgerRow(T('ldBusiness'), kmStr(s.businessKm), T('ldTrips', trips.length));
+  h += ledgerRow(T('ldPrivate'), s.actualPrivate !== null ? `${over ? ICON_ALERT : ''}${kmStr(s.actualPrivate)}` : '—', T('ldPrivateNote'), over ? 'is-over' : '');
+  if (s.privateRemainingLease !== null) {
+    const short = s.privateRemainingLease < 0;
+    h += ledgerRow(T(short ? 'ldLeftShort' : 'ldLeft'), kmStr(s.privateRemainingLease), '', short ? 'is-over' : '');
+  }
+  if (s.remainDays !== null) h += ledgerRow(T('ldRemain'), fmt(s.remainDays), '');
+  el.innerHTML = h;
+}
+
+function renderForecast() {
+  const f = calcForecast(); const el = document.getElementById('forecastRow');
+  if (!f || f.avgDailyPriv === null) { el.innerHTML = `<p class="ledger-empty">${escHtml(T('forecastEmpty'))}</p>`; return; }
+  const over = f.projVsBudget < 0;
+  const pace = f.avgDailyPriv.toLocaleString(T('locale'), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  let h = '';
+  h += ledgerRow(T('fcPace'), `${pace} km`, T('fcPaceNote'), f.avgDailyPriv > DAILY_PRIVATE ? 'is-over' : 'is-under');
+  h += ledgerRow(T('fcEnd'), kmStr(f.projPrivateKm), T('fcEndNote', fmt(f.totalBudget)));
+  h += ledgerRow(T('fcDiff'), `${over ? ICON_ALERT : ICON_OK}${kmStr(f.projVsBudget)}`, T(over ? 'fcOver' : 'fcUnder'), over ? 'is-over' : 'is-under');
+  h += ledgerRow(T('fcPenalty'), eur(f.projPenalty, 2), T('fcPenaltyNote'), over ? 'is-over' : '');
+  el.innerHTML = h;
+}
+
+function renderInsights() {
+  const f = calcForecast(); const el = document.getElementById('insightsCard');
+  const items = [];
+  if (f && f.projVsBudget !== null) {
+    if (f.projVsBudget < 0 && f.remainDays > 0) items.push(['key', T('actFix', fmt(Math.ceil(Math.abs(f.projVsBudget) / f.remainDays)))]);
+    else if (f.projVsBudget >= 0) items.push(['good', T('actOk', fmt(f.projVsBudget))]);
+  }
+  const done = getMonthlyData('now').filter(m => !m.isCurrent && m.privateKm !== null && m.leaseDays >= 28);
+  if (done.length) {
+    const avg = done.reduce((a, m) => a + m.privateKm, 0) / done.length;
+    items.push(['', T('actAvg', fmt(avg), fmt(DAILY_PRIVATE * 30.44))]);
+    const top = done.reduce((b, m) => (m.privateKm > b.privateKm ? m : b), done[0]);
+    items.push(['', T('actBusiest', escHtml(monthName(top.month)), fmt(top.privateKm))]);
+  }
+  el.innerHTML = items.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+  el.hidden = !items.length;
+}
+
+/* ─── Monthly figures ───
+   Odometer points: your readings, plus two anchors that match how the dashboard counts:
+   0 km on the day before the lease start, and the current odometer reading today.
+   A month's driven km = odometer at its last lease day minus odometer the day before its
+   first lease day (linear in between). Outside the known points nothing is guessed. */
+function buildOdoPoints(settings, readings) {
+  const pts = readings.map(r => ({ t: parseIso(r.date).getTime(), km: +r.km, real: true }));
+  if (settings.leaseStart) pts.push({ t: addDays(parseIso(settings.leaseStart), -1).getTime(), km: 0, real: false });
+  const tk = parseFloat(settings.totalKm);
+  const t0 = todayLocal().getTime();
+  if (!isNaN(tk) && settings.totalKm !== '' && !pts.some(p => p.real && p.t >= t0)) pts.push({ t: t0, km: tk, real: false });
+  return pts.sort((a, b) => a.t - b.t);
+}
+function odoAt(t, pts) {
+  if (!pts.length || t < pts[0].t || t > pts[pts.length - 1].t) return null;
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].t === t) return pts[i].km;
+    if (pts[i].t > t) { const a = pts[i - 1], b = pts[i]; return a.km + (b.km - a.km) * (t - a.t) / (b.t - a.t); }
+  }
+  return null;
+}
+
+function getMonthlyData(range) {
+  const { trips, settings, readings } = getData();
+  if (!settings.leaseStart) return [];
+  const today = todayLocal();
+  const ls = parseIso(settings.leaseStart);
+  const le = settings.leaseEnd ? parseIso(settings.leaseEnd) : null;
+  const pts = buildOdoPoints(settings, readings);
+  const real = pts.filter(p => p.real);
+  const realMin = real.length ? real[0].t : null, realMax = real.length ? real[real.length - 1].t : null;
+  const s = calcStats();
+  const avgPrivDay = s.actualPrivate !== null && s.elapsedDays ? s.actualPrivate / s.elapsedDays : null;
+  const biz = {};
+  trips.forEach(t => { if (t.date) { const k = t.date.slice(0, 7); biz[k] = (biz[k] || 0) + (parseFloat(t.km) || 0); } });
+  const endMonth = range === 'all' && le ? new Date(le.getFullYear(), le.getMonth(), 1) : new Date(today.getFullYear(), today.getMonth(), 1);
+  const out = [];
+  for (let m = new Date(ls.getFullYear(), ls.getMonth(), 1); m <= endMonth; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    const key = isoLocal(m).slice(0, 7);
+    const mEnd = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+    const from = m < ls ? ls : m;
+    const to = le && mEnd > le ? le : mEnd;
+    const isFuture = m > today;
+    const isCurrent = !isFuture && today <= mEnd;
+    const leaseDays = Math.max(0, daysBetween(from, to) + 1);
+    const upto = isCurrent && today < to ? today : to;
+    const daysSoFar = isFuture ? 0 : Math.max(0, daysBetween(from, upto) + 1);
+    const business = biz[key] || 0;
+    let privateKm = null, source = null;
+    if (!isFuture) {
+      const a = addDays(from, -1).getTime(), b = upto.getTime();
+      const ka = odoAt(a, pts), kb = odoAt(b, pts);
+      if (ka !== null && kb !== null) {
+        privateKm = Math.max(0, kb - ka - business);
+        source = realMin !== null && a >= realMin && b <= realMax ? 'readings' : 'estimate';
+      }
+    }
+    out.push({
+      key, month: m, upto, business, leaseDays, daysSoFar,
+      budget: DAILY_PRIVATE * leaseDays, budgetSoFar: DAILY_PRIVATE * daysSoFar,
+      privateKm, source, isCurrent, isFuture,
+      projKm: isFuture && avgPrivDay !== null ? avgPrivDay * leaseDays : null,
+    });
+  }
+  return out;
+}
+
+let monthlyPeriod = 'now';
+let monthTableOpen = false;
+function setMonthlyPeriod(p) {
+  monthlyPeriod = p;
+  document.querySelectorAll('.seg [data-range]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.range === p)));
+  renderMonthly();
+}
+function toggleMonthTable() {
+  monthTableOpen = !monthTableOpen;
+  const btn = document.getElementById('tableToggle');
+  btn.setAttribute('aria-expanded', String(monthTableOpen));
+  btn.textContent = T(monthTableOpen ? 'hideTable' : 'showTable');
+  document.getElementById('monthTable').hidden = !monthTableOpen;
+}
+
+function renderMonthly() {
+  renderBarChart(getMonthlyData(monthlyPeriod));
+  renderLineChart();
+  renderMonthTable();
+}
+
+function barPath(x, y, w, h, r) {
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+function showTip(tip, box, px, py, title, rows, note) {
+  tip.replaceChildren();
+  const t = document.createElement('div'); t.className = 'tt-title'; t.textContent = title; tip.appendChild(t);
+  rows.forEach(([label, value, color, dashed]) => {
+    const r = document.createElement('div'); r.className = 'tt-row';
+    const k = document.createElement('span'); k.className = 'tt-key'; k.style.color = color; if (dashed) k.style.borderTopStyle = 'dashed';
+    const b = document.createElement('b'); b.textContent = value;
+    const l = document.createElement('span'); l.textContent = label;
+    r.append(k, b, l); tip.appendChild(r);
+  });
+  if (note) { const n = document.createElement('div'); n.className = 'tt-note'; n.textContent = note; tip.appendChild(n); }
+  const bw = box.clientWidth;
+  tip.style.left = `${Math.max(90, Math.min(bw - 90, px))}px`;
+  tip.style.top = `${py}px`;
+  tip.classList.add('show');
+}
+
+function renderBarChart(data) {
+  const svg = document.getElementById('barChart'), box = svg.parentElement, tip = document.getElementById('barTip');
+  const legend = document.getElementById('barLegend');
+  const W = Math.max(300, box.clientWidth || 800), H = 260, m = { l: 46, r: 92, t: 26, b: 44 };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const vals = data.map(d => (d.isFuture ? d.projKm : d.privateKm));
+  if (!data.length || vals.every(v => v === null)) {
+    svg.innerHTML = `<text class="ch-empty" x="${W / 2}" y="${H / 2}" text-anchor="middle">${escHtml(T('chartEmpty'))}</text>`;
+    legend.innerHTML = ''; return;
+  }
+  const ref = DAILY_PRIVATE * 30.44;
+  const maxV = Math.max(ref, ...vals.filter(v => v !== null));
+  const step = niceStep(maxV / 4), top = Math.ceil(maxV * 1.05 / step) * step;
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const y = v => m.t + ph - (v / top) * ph;
+  const slot = pw / data.length, bw = Math.min(24, Math.max(4, slot - 6));
+  const every = Math.ceil(34 / slot);
+  let g = '';
+  for (let v = 0; v <= top + 1; v += step) {
+    g += `<line class="${v === 0 ? 'ch-axis' : 'ch-grid'}" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+    g += `<text class="ch-tick" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${fmtTick(v)}</text>`;
+  }
+  // selective value labels: the highest past month and the last complete month
+  const past = data.map((d, i) => i).filter(i => !data[i].isFuture && vals[i] !== null);
+  const complete = past.filter(i => !data[i].isCurrent);
+  const label = new Set();
+  if (past.length) label.add(past.reduce((b, i) => (vals[i] > vals[b] ? i : b), past[0]));
+  if (complete.length) label.add(complete[complete.length - 1]);
+  data.forEach((d, i) => {
+    const v = vals[i], cx = m.l + slot * i + slot / 2;
+    if (v !== null && v > 0) {
+      const h = Math.max(2, (v / top) * ph);
+      g += `<path class="ch-bar${d.isFuture ? ' is-proj' : ''}" data-i="${i}" d="${barPath(cx - bw / 2, m.t + ph - h, bw, h, 4)}"/>`;
+      if (label.has(i)) g += `<text class="ch-label" x="${cx}" y="${y(v) - 7}" text-anchor="middle">${fmt(v)}</text>`;
+    }
+    if (i % every === 0 || d.isCurrent) {
+      g += `<text class="ch-tick" x="${cx}" y="${H - m.b + 17}" text-anchor="middle">${escHtml(monthName(d.month, { month: 'short' }).replace('.', ''))}</text>`;
+      if (d.month.getMonth() === 0 || i === 0) g += `<text class="ch-tick" x="${cx}" y="${H - m.b + 32}" text-anchor="middle">${d.month.getFullYear()}</text>`;
+    }
+  });
+  const ry = y(ref);
+  g += `<line class="ch-ref" x1="${m.l}" x2="${W - m.r}" y1="${ry}" y2="${ry}"/>`;
+  g += `<text class="ch-label dim" x="${W - m.r + 8}" y="${ry + 4}">${escHtml(T('chartBudgetRef', fmt(ref)))}</text>`;
+  data.forEach((d, i) => {
+    const desc = vals[i] === null ? '—' : `${fmt(vals[i])} km`;
+    g += `<rect class="ch-hit" data-i="${i}" tabindex="0" x="${m.l + slot * i}" y="${m.t}" width="${slot}" height="${ph}" aria-label="${escHtml(monthName(d.month))}: ${escHtml(desc)}"/>`;
+  });
+  svg.innerHTML = g;
+
+  const show = i => {
+    const d = data[i], v = vals[i];
+    svg.querySelectorAll('.ch-bar').forEach(b => b.classList.toggle('is-hover', b.dataset.i === String(i)));
+    const rows = [];
+    rows.push([d.isFuture ? T('chartProjected') : T('chartPrivate'), v === null ? '—' : `${fmt(v)} km`, getComputedStyle(svg).getPropertyValue(d.isFuture ? '--chart-proj' : '--chart')]);
+    rows.push([T('chartBudget'), `${fmt(d.isCurrent ? d.budgetSoFar : d.budget)} km`, getComputedStyle(svg).getPropertyValue('--ink-2'), true]);
+    if (!d.isFuture) rows.push([T('chartBusiness'), `${fmt(d.business)} km`, 'transparent']);
+    const note = d.isCurrent ? T('chartSoFar', fmtDate(isoLocal(d.upto))) : d.isFuture ? '' : d.source === 'readings' ? T('chartFromReadings') : T('chartEstimate');
+    const cx = m.l + slot * i + slot / 2;
+    const scale = box.clientWidth / W;
+    showTip(tip, box, cx * scale, y(Math.max(v || 0, 0)) * scale, monthName(d.month), rows, note);
+  };
+  const hide = () => { tip.classList.remove('show'); svg.querySelectorAll('.ch-bar.is-hover').forEach(b => b.classList.remove('is-hover')); };
+  svg.querySelectorAll('.ch-hit').forEach(r => {
+    r.addEventListener('pointerenter', () => show(+r.dataset.i));
+    r.addEventListener('focus', () => show(+r.dataset.i));
+    r.addEventListener('pointerleave', hide);
+    r.addEventListener('blur', hide);
+  });
+  const hasProj = data.some(d => d.isFuture);
+  legend.innerHTML = `<span><i class="key-rect"></i>${escHtml(T('chartPrivate'))}</span>`
+    + (hasProj ? `<span><i class="key-rect proj"></i>${escHtml(T('chartProjected'))}</span>` : '')
+    + `<span><i class="key-line ref"></i>${escHtml(T('chartBudgetMonth'))}</span>`;
+}
+
+function renderLineChart() {
+  const svg = document.getElementById('lineChart'), box = svg.parentElement, tip = document.getElementById('lineTip');
+  const legend = document.getElementById('lineLegend');
+  const W = Math.max(300, box.clientWidth || 800), H = 240, m = { l: 46, r: 96, t: 18, b: 30 };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const s = calcStats(), f = calcForecast(); const { settings } = getData();
+  if (!f || s.actualPrivate === null) {
+    svg.innerHTML = `<text class="ch-empty" x="${W / 2}" y="${H / 2}" text-anchor="middle">${escHtml(T('chartEmpty'))}</text>`;
+    legend.innerHTML = ''; return;
+  }
+  const ls = parseIso(settings.leaseStart), le = parseIso(settings.leaseEnd), today = todayLocal();
+  const t0 = addDays(ls, -1).getTime(), t1 = le.getTime(), tNow = Math.min(today.getTime(), t1);
+  // actual running total at each month end, ending exactly on today's figure
+  const act = [{ t: t0, v: 0 }]; let cum = 0;
+  getMonthlyData('now').forEach(d => { if (d.privateKm === null) return; cum += d.privateKm; act.push({ t: d.upto.getTime(), v: cum }); });
+  act[act.length - 1] = { t: tNow, v: s.actualPrivate };
+  const budgetAt = t => DAILY_PRIVATE * Math.max(0, daysBetween(t0, t));
+  const projAt = t => s.actualPrivate + (f.projPrivateKm - s.actualPrivate) * (t - tNow) / Math.max(1, t1 - tNow);
+  const actAt = t => { for (let i = 1; i < act.length; i++) if (t <= act[i].t) return act[i - 1].v + (act[i].v - act[i - 1].v) * (t - act[i - 1].t) / Math.max(1, act[i].t - act[i - 1].t); return s.actualPrivate; };
+
+  const maxV = Math.max(f.projPrivateKm, f.totalBudget);
+  const step = niceStep(maxV / 4), top = Math.ceil(maxV * 1.04 / step) * step;
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const x = t => m.l + (t - t0) / (t1 - t0) * pw;
+  const y = v => m.t + ph - (v / top) * ph;
+  let g = '';
+  for (let v = 0; v <= top + 1; v += step) {
+    g += `<line class="${v === 0 ? 'ch-axis' : 'ch-grid'}" x1="${m.l}" x2="${m.l + pw}" y1="${y(v)}" y2="${y(v)}"/>`;
+    g += `<text class="ch-tick" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${fmtTick(v)}</text>`;
+  }
+  for (let yr = ls.getFullYear() + 1; yr <= le.getFullYear(); yr++) {
+    const tx = x(new Date(yr, 0, 1).getTime());
+    if (tx > m.l + 20 && tx < m.l + pw - 10) g += `<text class="ch-tick" x="${tx}" y="${H - m.b + 18}" text-anchor="middle">${yr}</text><line class="ch-grid" x1="${tx}" x2="${tx}" y1="${y(0)}" y2="${y(0) + 5}"/>`;
+  }
+  const pathA = act.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  g += `<path class="ch-area" d="${pathA}L${x(tNow)},${y(0)}L${x(t0)},${y(0)}Z"/>`;
+  g += `<line class="ch-ref" x1="${x(t0)}" y1="${y(0)}" x2="${x(t1)}" y2="${y(f.totalBudget)}"/>`;
+  g += `<path class="ch-line" d="${pathA}"/>`;
+  if (tNow < t1) g += `<line class="ch-line is-proj" x1="${x(tNow)}" y1="${y(s.actualPrivate)}" x2="${x(t1)}" y2="${y(f.projPrivateKm)}"/>`;
+  g += `<circle class="ch-dot" cx="${x(tNow)}" cy="${y(s.actualPrivate)}" r="5"/>`;
+  g += `<text class="ch-label" x="${Math.max(m.l + 48, x(tNow))}" y="${y(s.actualPrivate) - 14}" text-anchor="middle">${escHtml(T('chartNow'))} ${fmt(s.actualPrivate)}</text>`;
+  // end labels, kept 18px apart
+  let yp = y(f.projPrivateKm), yb = y(f.totalBudget);
+  if (Math.abs(yp - yb) < 18) { const mid = (yp + yb) / 2, up = yp < yb ? -9 : 9; yp = mid + up; yb = mid - up; }
+  g += `<text class="ch-label" x="${m.l + pw + 8}" y="${yp + 4}">${fmt(f.projPrivateKm)}</text>`;
+  g += `<text class="ch-label dim" x="${m.l + pw + 8}" y="${yb + 4}">${escHtml(T('chartBudgetRef', fmt(f.totalBudget)))}</text>`;
+  g += `<line class="ch-cross" id="lineCross" x1="0" x2="0" y1="${m.t}" y2="${y(0)}" visibility="hidden"/>`;
+  g += `<rect class="ch-hit" id="lineHit" tabindex="0" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" aria-label="${escHtml(T('lineAria'))}"/>`;
+  svg.innerHTML = g;
+
+  const cross = svg.querySelector('#lineCross'), hit = svg.querySelector('#lineHit');
+  const css = getComputedStyle(svg);
+  const months = []; for (let d = new Date(ls.getFullYear(), ls.getMonth() + 1, 0); d <= le; d = new Date(d.getFullYear(), d.getMonth() + 2, 0)) months.push(d.getTime());
+  months.push(t1);
+  let cur = months.findIndex(t => t >= tNow); if (cur < 0) cur = months.length - 1;
+  const showAt = idx => {
+    cur = Math.max(0, Math.min(months.length - 1, idx));
+    const t = months[cur], future = t > tNow;
+    const v = future ? projAt(t) : actAt(t);
+    const px = x(t); cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    const scale = box.clientWidth / W;
+    showTip(tip, box, px * scale, y(Math.max(v, budgetAt(t))) * scale, monthName(new Date(t)),
+      [[future ? T('chartProjected') : T('chartPrivate'), `${fmt(v)} km`, css.getPropertyValue('--chart'), future],
+       [T('chartBudget'), `${fmt(budgetAt(t))} km`, css.getPropertyValue('--ink-2'), true]], '');
+  };
+  const nearest = evt => { const r = svg.getBoundingClientRect(); const px = (evt.clientX - r.left) * W / r.width; const t = t0 + (px - m.l) / pw * (t1 - t0); let bi = 0; months.forEach((mt, i) => { if (Math.abs(mt - t) < Math.abs(months[bi] - t)) bi = i; }); return bi; };
+  const hide = () => { tip.classList.remove('show'); cross.setAttribute('visibility', 'hidden'); };
+  hit.addEventListener('pointermove', e => showAt(nearest(e)));
+  hit.addEventListener('pointerleave', hide);
+  hit.addEventListener('focus', () => showAt(cur));
+  hit.addEventListener('blur', hide);
+  hit.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); showAt(cur + (e.key === 'ArrowRight' ? 1 : -1)); } });
+  legend.innerHTML = `<span><i class="key-line"></i>${escHtml(T('chartPrivate'))}</span><span><i class="key-line proj"></i>${escHtml(T('chartProjected'))}</span><span><i class="key-line ref"></i>${escHtml(T('chartBudget'))}</span>`;
+}
+
+function renderMonthTable() {
+  const el = document.getElementById('monthTable');
+  const rows = getMonthlyData('now').filter(d => d.privateKm !== null);
+  if (!rows.length) { el.innerHTML = `<p class="empty">${escHtml(T('chartEmpty'))}</p>`; return; }
+  let cum = 0, tb = 0, tp = 0, tbud = 0;
+  const body = rows.map(d => {
+    cum += d.privateKm; tb += d.business; tp += d.privateKm; tbud += d.budgetSoFar;
+    const diff = d.privateKm - d.budgetSoFar;
+    return { d, diff, cum };
+  }).reverse().map(({ d, diff, cum }) => `<tr>
+      <td>${escHtml(monthName(d.month))}${d.isCurrent ? ` <span class="src">(${escHtml(T('chartSoFar', fmtDate(isoLocal(d.upto))))})</span>` : ''}</td>
+      <td>${fmt(d.business)}</td><td>${fmt(d.privateKm)}</td><td>${fmt(d.budgetSoFar)}</td>
+      <td class="${diff > 0 ? 'over' : 'under'}">${escHtml(T(diff > 0 ? 'diffOver' : 'diffUnder', fmt(diff, true)))}</td>
+      <td>${fmt(cum)}</td>
+      <td class="src">${escHtml(T(d.source === 'readings' ? 'srcReadings' : 'srcEstimate'))}</td></tr>`).join('');
+  const tdiff = tp - tbud;
+  el.innerHTML = `<table class="data"><thead><tr><th>${T('thMonth')}</th><th>${T('thBusiness')}</th><th>${T('thPrivate')}</th><th>${T('thBudget')}</th><th>${T('thDiff')}</th><th>${T('thCumPrivate')}</th><th>${T('thSource')}</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr><td>${T('total')}</td><td>${fmt(tb)}</td><td>${fmt(tp)}</td><td>${fmt(tbud)}</td><td class="${tdiff > 0 ? 'over' : 'under'}">${escHtml(T(tdiff > 0 ? 'diffOver' : 'diffUnder', fmt(tdiff, true)))}</td><td></td><td></td></tr></tfoot></table>`;
+}
+
+/* ─── Trips, grouped by month ─── */
+const openMonths = new Set();
+let openMonthsInit = false;
+function renderTable() {
+  const { trips } = getData();
+  const total = trips.reduce((a, t) => a + (parseFloat(t.km) || 0), 0);
+  document.getElementById('tripCount').textContent = T('tripCount', trips.length, fmt(total));
+  const el = document.getElementById('tripTable');
+  if (!trips.length) { el.innerHTML = `<p class="empty">${escHtml(T('emptyTrips'))}</p>`; return; }
+  const groups = {};
+  [...trips].sort((a, b) => (b.date || '').localeCompare(a.date || '')).forEach(t => { const k = (t.date || '').slice(0, 7); (groups[k] = groups[k] || []).push(t); });
+  const keys = Object.keys(groups);
+  if (!openMonthsInit) { openMonths.add(keys[0]); openMonthsInit = true; }
+  const loc = T('locale');
+  el.innerHTML = keys.map(k => {
+    const list = groups[k], sum = list.reduce((a, t) => a + (parseFloat(t.km) || 0), 0);
+    const md = parseIso(`${k}-01`);
+    return `<details class="month" data-key="${k}"${openMonths.has(k) ? ' open' : ''}>
+      <summary><span class="m-name">${escHtml(monthName(md))}</span><span class="m-count">${escHtml(T('tripsInMonth', list.length))}</span><span class="m-km">${fmt(sum)} km</span></summary>
+      <ul class="trip-list">${list.map(t => {
+        const d = parseIso(t.date);
+        const label = d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+        return `<li><span class="t-date">${escHtml(label)}</span><span class="t-km">${parseFloat(t.km).toLocaleString(loc, { maximumFractionDigits: 1 })} km</span><button class="icon-btn" onclick="deleteTrip('${escHtml(t.id)}')" aria-label="${escHtml(T('deleteTripAria', fmtDate(t.date)))}" title="${escHtml(T('deleteTripAria', fmtDate(t.date)))}">${ICON_TRASH}</button></li>`;
+      }).join('')}</ul></details>`;
+  }).join('');
+  el.querySelectorAll('details.month').forEach(dt => dt.addEventListener('toggle', () => { if (dt.open) openMonths.add(dt.dataset.key); else openMonths.delete(dt.dataset.key); }));
+}
+
+function renderReadings() {
+  const { readings } = getData();
+  const el = document.getElementById('readingsTableBody');
+  if (!readings.length) { el.innerHTML = `<li class="empty" style="display:block;border:0">${escHtml(T('readingsEmpty'))}</li>`; return; }
+  el.innerHTML = [...readings].sort((a, b) => b.date.localeCompare(a.date)).map(r => `<li>
+      <span>${escHtml(fmtDate(r.date))}</span><span class="r-km">${Number(r.km).toLocaleString(T('locale'))} km</span>
+      <button class="icon-btn" onclick="deleteReading('${escHtml(r.id)}')" aria-label="${escHtml(T('deleteReadingAria', fmtDate(r.date)))}" title="${escHtml(T('deleteReadingAria', fmtDate(r.date)))}">${ICON_TRASH}</button></li>`).join('');
+}
+
+function openReadingsSection() {
+  dismissReadingReminder();
+  focusSetting('readingDate');
+}
+
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderSign(); renderMonthly(); }, 150); });
 
 /* ─── Init ─── */
 document.getElementById('versionBadge').textContent = 'v' + APP_VERSION;

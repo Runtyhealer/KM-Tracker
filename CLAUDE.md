@@ -5,7 +5,7 @@ Single-file Dutch/English kilometer registration web app. **Do not read km-track
 ## File structure
 
 ```
-km-tracker.html   — entire app (HTML + CSS + JS, ~1600 lines)
+km-tracker.html   — entire app (HTML + CSS + JS, ~2100 lines)
 README.md
 CLAUDE.md
 ```
@@ -22,11 +22,21 @@ CLAUDE.md
 
 ## Architecture — km-tracker.html
 
+### Design (v2.0, "road signage")
+
+Light UI with a dark variant via `prefers-color-scheme`. Tokens are CSS variables at the top of `<style>`: sign blue `--sign`, asphalt ink `--ink`, mist page `--page`, plate yellow `--plate` (focus ring + attention only), status `--over` / `--under`, chart `--chart` / `--chart-proj`. Type: Barlow (UI) + Barlow Semi Condensed (figures, headings). No ALL-CAPS labels, no card grid: the hero is a motorway distance sign, the rest are panels with label-left / figure-right ledgers.
+
 ### Layout (top → bottom)
-1. `<head>` — SheetJS CDN, Inter font, all CSS (~790 lines of styles)
-2. Road scene header (animated cars SVG)
-3. Collapsible sections: Settings → Dashboard → Monthly → Forecast → Insights → Upload → Trips list
-4. `<script>` — all JS from line ~789
+1. `<head>` — SheetJS CDN, Google Fonts (Barlow), all CSS
+2. Top bar (brand, date, version/update chip, NL/EN, IBS help)
+3. Notices: `#updateBanner`, `#readingReminderBanner`, `#backupBanner` (`.notice`, shown with `.visible`)
+4. Hero: `#sign` (`renderSign()`) + `#road` lease-timeline SVG (`renderRoad()`: car = share of whole-lease private budget used, post = share of lease time passed; the car animates in once)
+5. Two panels: `#ledgerNow` (`renderLedger()`) and `#forecastRow` + `#insightsCard` (`renderForecast()`, `renderInsights()`)
+6. `#sec-monthly`: bar chart, line chart, table view (`renderMonthly()`)
+7. `#sec-trips`: drop zone + trips grouped per month in `<details>` (`renderTable()`)
+8. `#sec-readings`: odometer log
+9. `#sec-settings`: lease dates, odometer, backup/autosave, clear-all
+10. `<script>` — all JS
 
 ### Data model (localStorage)
 
@@ -78,13 +88,18 @@ Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day bu
 
 ### i18n
 
-Two locales: `nl` (default) and `en`. Strings live in `TRANSLATIONS` object (~line 803). `T('key')` looks up current `lang`. Toggle button in header calls `toggleLang()`.
+Two locales: `nl` (default) and `en`. Strings live in `TRANSLATIONS`. `T('key')` looks up current `lang`. Static markup uses attributes that `applyTranslations()` fills: `data-i18n` (text), `data-i18n-html`, `data-i18n-ph` (placeholder), `data-i18n-title` (title + aria-label), `data-i18n-aria`. Add a key to **both** locales.
+
+### Monthly figures
+
+`getMonthlyData('now'|'all')` builds odometer points from the readings plus two anchors that match `calcStats()`: 0 km the day before lease start and `settings.totalKm` today. A month's private km = interpolated odometer at its last lease day − the day before its first lease day − business km. Outside the known points nothing is guessed (old bug: months before the first reading showed 0). Monthly totals add up to `calcStats().actualPrivate`. `source` is `readings` when both ends fall between real readings, else `estimate`. Use `isoLocal()` / `parseIso()` for dates, never `toISOString()` (UTC shift in NL).
 
 ### Charts (no external library)
 
-Hand-drawn on `<canvas>` elements using Canvas 2D API.
-- Bar chart: estimated private km per month (period selector: 6M / 12M / 48M)
-- Line chart: cumulative private km vs budget line
+SVG drawn in JS, sized to the container width (re-rendered on resize), styled with CSS classes so dark mode works.
+- Bar chart: private km per month (range "Tot nu" / "Hele lease"; future months = forecast in `--chart-proj`), dashed monthly budget reference line, hover/focus tooltip per month.
+- Line chart: running private total vs straight budget line, dotted forecast to lease end, crosshair tooltip (arrow keys when focused).
+- Table view (`renderMonthTable()`) carries every value for accessibility.
 
 ### Import format
 

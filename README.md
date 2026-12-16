@@ -6,7 +6,8 @@ A browser-based kilometer registration tool for tracking business and private mi
 
 - **Import trips** from CSV, XLSX, or XLS files (exported from IBS via Submit Expenses → KM & HW)
 - **Dashboard** showing total km, business km, actual private km, budget progress, and remaining private km/day
-- **Charts** — monthly private km bar chart and cumulative km vs budget line chart
+- **Charts** — monthly private km bar chart and running total vs budget line chart, with hover tooltips and a table view
+- **Light and dark mode**, following your system setting
 - **Export** your data as CSV or JSON
 - **EN/NL language toggle**
 - All data stays in the browser (localStorage) — nothing is sent to a server
