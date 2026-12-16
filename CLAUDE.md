@@ -66,11 +66,12 @@ Core constants: `STORAGE_KEY = 'km_tracker_v2'`, `DAILY_PRIVATE = 41` (km/day bu
 | `save(d)` | Persists data object to localStorage |
 | `calcStats()` | Computes all derived stats (elapsed days, private km, budget, etc.) |
 | `render()` | Calls all render* functions |
-| `renderStats()` | Updates dashboard hero card + all stat tiles |
-| `renderTable()` | Renders the trip list table |
-| `renderMonthly()` | Bar + line charts (Canvas 2D, no chart library) |
-| `renderForecast()` | End-of-lease forecast section |
-| `renderInsights()` | Text-based insights section |
+| `renderSign()` / `renderRoad(s)` | Hero sign + lease-timeline road |
+| `renderLedger()` | "Stand van zaken" ledger |
+| `renderTable()` | Trips grouped per month (`<details>`, open state kept in `openMonths`) |
+| `renderMonthly()` | Bar chart, line chart and table view (SVG, no chart library) |
+| `renderForecast()` | "Als je zo doorrijdt" ledger |
+| `renderInsights()` | Action list under the forecast |
 | `handleFile(file)` | Entry point for CSV/XLSX/XLS import |
 | `parseCsv(text)` | Parses CSV, calls `importRows()` |
 | `parseExcel(buf)` | Parses XLSX via SheetJS, calls `importRows()` |
